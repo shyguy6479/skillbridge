@@ -1,0 +1,14 @@
+{
+  "name": "skillbridge",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "node build-resume-assets.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "fflate": "0.8.4",
+    "pdfjs-dist": "6.5.438"
+  }
+}
