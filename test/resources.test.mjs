@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rolePresets,degreeOptions,resumeTypes,resourceFor} from '../dist/resources.mjs';
+import {rolePresets,degreeOptions,resourceFor} from '../dist/resources.mjs';
 import {skills,safeUrl} from '../dist/model.mjs';
 test('role suggestions include multiple disciplines and actual requirements',()=>{
   assert.ok(rolePresets.some(([title])=>title.includes('Cloud')));
@@ -16,9 +16,8 @@ test('curated resources have HTTPS website and YouTube destinations',()=>{
   }
   assert.equal(resourceFor('invented unsupported skill'),null);
 });
-test('qualification and résumé lists are full-name choices',()=>{
+test('education qualification choices are full names',()=>{
  assert.ok(degreeOptions.includes('Bachelor of Technology'));
  assert.ok(degreeOptions.includes('Master of Computer Applications'));
  assert.ok(degreeOptions.includes('Other'));
- assert.equal(resumeTypes.length,3);
 });

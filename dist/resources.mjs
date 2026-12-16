@@ -13,7 +13,6 @@ export const rolePresets=[
  ['Software Tester','Software testing, Git, API design, Accessibility']
 ];
 export const degreeOptions=['Secondary School Certificate / Grade 10','Higher Secondary Certificate / Grade 12','Industrial Training Institute Certificate','Diploma in Engineering or Technology','Associate Degree','Bachelor of Technology','Bachelor of Engineering','Bachelor of Science','Bachelor of Computer Applications','Bachelor of Arts','Bachelor of Commerce','Bachelor of Business Administration','Bachelor of Design','Master of Technology','Master of Engineering','Master of Science','Master of Computer Applications','Master of Business Administration','Postgraduate Diploma','Doctor of Philosophy','Other'];
-export const resumeTypes=['ATS-friendly','Skills-first','Project-focused'];
 const catalog=[
  [['Cloud fundamentals','Cloud computing','Azure'],'Microsoft Learn: Describe Cloud Concepts','https://learn.microsoft.com/en-us/training/paths/microsoft-azure-fundamentals-describe-cloud-concepts/','https://www.youtube.com/watch?v=tQp1YkB2Tgs','Map a simple application to compute, storage, and networking, and explain the shared responsibility model.'],
  [['Python'],'Harvard CS50: Introduction to Programming with Python','https://cs50.harvard.edu/python/','https://www.youtube.com/watch?v=OvKCESUCWII','Write a script that validates a small CSV and records the rejected rows.'],
