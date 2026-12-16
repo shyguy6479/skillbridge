@@ -18,3 +18,7 @@ A hackathon web app for setting a career target, seeing gaps against a role, and
 - Job matching is rule-based. There is no automatic job feed, account syncing, payment processing, or application submission.
 - Use **Add a real job listing** from the plan to enter a real role and a reviewed list of required skills. The application preview only offers to open an official HTTPS application link when one was entered.
 - Tests: `node --test`. Vercel builds the local parser assets, then serves the static `dist` directory.
+
+## Annotated Field Guide design
+
+The homepage uses an interactive, fictional cloud-engineer example to show how a skill gap becomes a practical task and then a piece of evidence. The example does not populate the learner’s profile. Start with one role field, then continue to profile, skills, résumé and the skill plan. The roadmap calls out the completed stages, the current stage and the next action; on narrow screens, open **See all 8 stages** to expand it. Job comparison is a separate workflow.

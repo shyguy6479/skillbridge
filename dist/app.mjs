@@ -30,12 +30,27 @@ function rememberFlow(){try{localStorage.setItem(flowKey,JSON.stringify({tab,dra
 const E=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const role=()=>state.roles.find(r=>r.id===state.role)??state.roles[0];
 function persist(message){try{localStorage.setItem(key,JSON.stringify(state));$('#toast').textContent=message}catch{$('#toast').textContent=message+' Browser storage is unavailable; changes last only until reload.'}}
-function navigate(t){if(tab==='jobCompare'&&t!=='jobCompare')jobCompare={job:'',text:'',requirements:'',suggestions:[],result:null,fileStatus:''};tab=t;apply=false;render();if(t!=='home')$('#view h2')?.focus()}
+function navigate(t){if(tab==='jobCompare'&&t!=='jobCompare')jobCompare={job:'',text:'',requirements:'',suggestions:[],result:null,fileStatus:''};tab=t;apply=false;render();if(t!=='home')$('#view h2')?.focus();else $('#home-title')?.focus()}
 function launchWizard(){draftRole=null;roleDraft='';wizardData=null;chosenSkill='';navigate('choose')}
 const ext=(url,label)=>safeUrl(url)?'<a href="'+E(safeUrl(url))+'" target="_blank" rel="noopener noreferrer">'+E(label)+'</a>':'';
 const input=(name,label,value='',required=false,type='text')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+E(value)+'" '+(required?'required ':'')+'maxlength="300"></label>';
 const area=(name,label,v='',required=false)=>'<label>'+label+'<textarea name="'+name+'" '+(required?'required ':'')+'maxlength="1500">'+E(v)+'</textarea></label>';
 const card=(title,body)=>'<section class="panel"><h2>'+title+'</h2>'+body+'</section>';
+const phoneLayout=matchMedia('(max-width:720px)');
+const pageNotes={choose:'01 / Set your direction',onboard:'02 / Enter your details',skills:'03 / Take inventory',resume:'04 / Attach your résumé',match:'05 / Your skill plan',learning:'06 / Learn a missing skill',practice:'07 / Practice with purpose',proof:'08 / Record your proof',profile:'Field notes / Profile',requirements:'Field notes / Role requirements',builder:'Field notes / Add a listing or lesson',jobCompare:'Job check / Compare a résumé',explore:'Field notes / Career exploration'};
+const sampleNotes=[
+ ['The gap · 01','Who can access what?','You know cloud basics. Your missing skill is assigning people only the permissions they need.','Next: draft an access matrix.'],
+ ['The practice · 02','Design the permissions.','Make a table for a fictional team: analyst, developer, and admin. Decide who can read, edit, or manage each resource.','Check: Can you justify every permission?'],
+ ['The proof · 03','Make the decision visible.','Attach the table and a short explanation of why an analyst can read a report but cannot change system settings.','Result: one artifact you can discuss.']
+];
+function changeSample(selected){
+ const n=Number(selected.dataset.sampleStage);
+ if(!sampleNotes[n])return;
+ for(const b of document.querySelectorAll('[data-sample-stage]')) b.setAttribute('aria-pressed',String(b===selected));
+ for(const [i,id] of ['k','heading','body','note'].entries()) $('#'+id).textContent=sampleNotes[n][i];
+}
+phoneLayout.addEventListener('change',()=>{const outline=$('.work-outline');if(outline)outline.open=!phoneLayout.matches});
+
 const getPreset=title=>{
  const key=normalize(title);
  const exact=rolePresets.find(([name])=>normalize(name)===key);
@@ -87,13 +102,14 @@ function flowBox(current){
  if(!setup&&state.resumeSkipped&&!savedResume)skipped.push('resume');
  const next=current==='match'&&r?(!compare(r).total?'Add requirements for this role.':!needs(r).length?'Add proof to skills you already know, or set a different role.':nextText[current]):nextText[current];
  const complete=steps.filter(([key])=>done.includes(key)&&!skipped.includes(key)).map(([key])=>outcomes[key]);
- return '<section class="flowbox" aria-label="Your journey"><div class="row flow-head"><div><div class="eyebrow">Your roadmap</div><p><strong>Completed:</strong> '+(complete.length?complete.join(' · '):'No stages yet')+'</p></div><div class="flow-next"><strong>Next action</strong><p>'+next+'</p></div></div><ol>'+roadmap(current,done.filter(key=>!skipped.includes(key)),skipped).map(x=>'<li data-state="'+x.status+'" '+(x.status==='current'?'aria-current="step"':'')+'><strong>'+x.label+'</strong><span>'+({current:'You are here',complete:outcomes[x.key],skipped:'Skipped',upcoming:'Upcoming'})[x.status]+'</span></li>').join('')+'</ol></section>';
+ const nodes=roadmap(current,done.filter(key=>!skipped.includes(key)),skipped);
+ const active=nodes.find(x=>x.status==='current');
+ const status={current:'You are here',skipped:'Skipped',upcoming:'Upcoming'};
+ return '<section class="flowbox" aria-labelledby="journey-title"><div class="flow-head"><div><p class="serial">Progress notes</p><h2 id="journey-title">Your roadmap</h2><p class="flow-current">Current stage: <strong>'+active.label+'</strong></p></div><div class="flow-next"><strong>Next action</strong><p>'+next+'</p></div></div><p class="flow-complete"><strong>Completed:</strong> '+(complete.length?complete.join(' · '):'No stages yet')+'</p><details class="work-outline" '+(phoneLayout.matches?'':'open')+'><summary>See all 8 stages</summary><div class="flow-detail"><ol>'+nodes.map((x,i)=>'<li data-state="'+x.status+'" '+(x.status==='current'?'aria-current="step"':'')+'><span class="node" aria-hidden="true">'+(x.status==='complete'?'✓':String(i+1))+'</span><div class="node-copy"><strong>'+x.label+'</strong><small>'+(status[x.status]||outcomes[x.key])+'</small></div></li>').join('')+'</ol></div></details></section>';
 }
-function renderHome(){
- return '<div class="landing-points"><section class="panel"><div class="eyebrow">Discover</div><h2>Set your target</h2><p class="muted">Enter your role, then add your profile and skills.</p></section><section class="panel"><div class="eyebrow">Learn</div><h2>Know what to do next</h2><p class="muted">Follow a skill path with learning resources and a practical task.</p></section><section class="panel"><div class="eyebrow">Prove</div><h2>Show your work</h2><p class="muted">Save a résumé on this device and record proof from your work.</p></section></div>';
-}
+function renderHome(){return ''}
 function renderRole(){
- return '<div class="wizard">'+card('What role are you aiming for?','<form id="target-form"><label>Target role<input name="title" value="'+E(roleDraft)+'" placeholder="e.g. Cloud Computing Engineer" required maxlength="140"></label><div class="actions"><button class="primary">Next</button><button type="button" data-tab="home">Back</button></div></form>')+'</div>';
+ return '<div class="wizard">'+card('What role are you aiming for?','<p class="muted">Type the job you want to work toward.</p><form id="target-form"><label>Target role<input name="title" value="'+E(roleDraft)+'" placeholder="e.g. Cloud Computing Engineer" required maxlength="140"></label><div class="actions"><button class="primary">Next</button><button type="button" data-tab="home">Back</button></div></form>')+'</div>';
 }
 const initialWizard=()=>({name:state.profile.name,degree:state.profile.degree,otherDegree:state.profile.otherDegree,specialization:state.profile.specialization,completed:state.profile.completedSkills});
 function readStep(id){
@@ -113,7 +129,7 @@ function renderSkills(){
 }
 function renderResume(){
  if(fileLoading)return '<div class="wizard">'+card('Upload your résumé','<p role="status">Checking for a saved file…</p>')+'</div>';
- return '<div class="wizard">'+card('Upload your résumé','<p class="muted">Choose a PDF, DOCX, or TXT file up to 10 MB. The file stays on this browser. It is never submitted to employers. Text is only read if you choose to compare a job.</p>'+(savedResume?'<div class="card"><strong>Saved on this device</strong><p>'+E(savedResume.name)+' · '+Math.max(1,Math.ceil(savedResume.size/1024))+' KB</p><div class="actions"><button data-get-resume>Download saved file</button><button data-delete-resume>Remove file</button></div></div>':'')+'<form id="resume-form"><label>Résumé file<input name="resume" type="file" accept=".pdf,.docx,.txt"></label><div class="actions"><button class="primary">'+(savedResume?'Save and continue':'Upload and continue')+'</button><button type="button" data-skip-resume>'+(savedResume?'Continue with saved résumé':'Continue without résumé')+'</button><button type="button" '+(draftRole?'data-back-skills':'data-leave-resume')+'>Back</button></div></form>')+'</div>';
+ return '<div class="wizard">'+card('Upload your résumé','<p class="muted">Choose a PDF, DOCX, or TXT file up to 10 MB. The file stays on this browser. It is never submitted to employers. Text is only read if you choose to compare a job.</p>'+(savedResume?'<div class="card"><strong>Saved on this device</strong><p>'+E(savedResume.name)+' · '+Math.max(1,Math.ceil(savedResume.size/1024))+' KB</p><div class="actions"><button data-get-resume>Download saved file</button><button data-delete-resume>Remove file</button></div></div>':'')+'<form id="resume-form"><label>'+(savedResume?'Replace résumé':'Résumé file')+'<input name="resume" type="file" accept=".pdf,.docx,.txt" aria-describedby="selected-file"></label><p id="selected-file" class="resume-note" aria-live="polite"></p><div class="actions"><button class="primary">'+(savedResume?'Save replacement and continue':'Upload and continue')+'</button><button type="button" data-skip-resume>'+(savedResume?'Continue with saved résumé':'Continue without résumé')+'</button><button type="button" '+(draftRole?'data-back-skills':'data-leave-resume')+'>Back</button></div></form>')+'</div>';
 }
 function finishSetup(){
  if(draftRole){
@@ -198,8 +214,8 @@ function renderJobCompare(){
  const d=jobCompare;const picked=d.result;
  const notes=d.suggestions.length?'<details><summary>See where the suggestions came from</summary><ul class="requirements">'+d.suggestions.map(x=>'<li><strong>'+E(x.skill)+'</strong><p class="muted">'+E(x.excerpt)+'</p></li>').join('')+'</ul></details>':'';
  const fileLabel=savedResume?'Read saved résumé: '+savedResume.name:'No saved résumé available';
- const snippets=picked?'<section class="panel" aria-live="polite"><h2>Comparison results</h2><p><strong>'+picked.matches.length+' of '+picked.total+'</strong> reviewed requirements were mentioned in the résumé text.</p><p class="muted">A mention is not independent verification. A missing mention is not proof that you lack the skill.</p><h3>Found in the résumé</h3>'+(picked.matches.length?'<ul class="requirements">'+picked.matches.map(x=>'<li><strong>'+E(x.skill)+'</strong><blockquote>'+E(x.excerpt)+'</blockquote></li>').join('')+'</ul>':'<p class="muted">No reviewed skills were found in the text you provided.</p>')+'<h3>Not found in the résumé</h3>'+(picked.gaps.length?'<ul class="requirements">'+picked.gaps.map(x=>{const a=resourceFor(x.skill);return '<li><strong>'+E(x.skill)+'</strong><p>'+E(a?.task||x.nextStep||'If you know this skill, add a specific example to your résumé. Otherwise, practice it and document the result.')+'</p>'+(a?ext(a.url,'Open a learning resource'):'')+'</li>'}).join('')+'</ul>':'<p class="muted">All reviewed requirements had a résumé mention.</p>')+'</section>':'';
- return '<div class="compare-shell">'+card('Compare a job','<p class="muted">Paste the job description, review the skills, then compare them with résumé text. This does not change your profile, predict hiring, or apply for a job.</p><form id="job-compare-form"><label>Job description<textarea name="job" required maxlength="24000" rows="6" placeholder="Paste the job description and requirements">'+E(d.job)+'</textarea></label><div class="actions"><button type="button" data-suggest-job>Suggest skills from the job</button></div><label>Requirements to compare<textarea name="requirements" required maxlength="3500" rows="3" placeholder="Review the suggestions or add your own, one per line">'+E(d.requirements)+'</textarea></label>'+notes+'<label>Résumé text<textarea name="resumeText" required maxlength="80000" rows="6" placeholder="Paste the relevant résumé text or read your saved file">'+E(d.text)+'</textarea></label><p class="mini-note">Comparison text is cleared when you leave this page. It isn’t sent or saved.</p><div class="actions"><button type="button" data-read-resume '+(!savedResume?'disabled':'')+'>'+E(fileLabel)+'</button><button type="button" data-manage-from-job>Manage résumé</button></div><p id="resume-read-status" role="status" class="mini-note">'+E(d.fileStatus)+'</p><div class="actions"><button class="primary">Compare résumé</button><button type="button" data-clear-job>Clear comparison</button></div></form>')+snippets+'</div>';
+ const snippets=picked?'<section class="panel" id="comparison-results" tabindex="-1" aria-live="polite"><h2>Comparison results</h2><p><strong>'+picked.matches.length+' of '+picked.total+'</strong> reviewed requirements were mentioned in the résumé text.</p><p class="muted">A mention is not independent verification. A missing mention is not proof that you lack the skill.</p><h3>Found in the résumé</h3>'+(picked.matches.length?'<ul class="requirements">'+picked.matches.map(x=>'<li><strong>'+E(x.skill)+'</strong><blockquote>'+E(x.excerpt)+'</blockquote></li>').join('')+'</ul>':'<p class="muted">No reviewed skills were found in the text you provided.</p>')+'<h3>Not found in the résumé</h3>'+(picked.gaps.length?'<ul class="requirements">'+picked.gaps.map(x=>{const a=resourceFor(x.skill);return '<li><strong>'+E(x.skill)+'</strong><p>'+E(a?.task||x.nextStep||'If you know this skill, add a specific example to your résumé. Otherwise, practice it and document the result.')+'</p>'+(a?ext(a.url,'Open a learning resource'):'')+'</li>'}).join('')+'</ul>':'<p class="muted">All reviewed requirements had a résumé mention.</p>')+'</section>':'';
+ return '<div class="compare-shell">'+card('Compare a job','<p class="muted">Paste the job description, review the skills, then compare them with résumé text. This does not change your profile, predict hiring, or apply for a job.</p><form id="job-compare-form"><fieldset><legend>01 / Enter the posting</legend><label>Job description<textarea name="job" required maxlength="24000" rows="6" placeholder="Paste the job description and requirements">'+E(d.job)+'</textarea></label><div class="actions"><button type="button" data-suggest-job>Suggest skills from the job</button></div></fieldset><fieldset><legend>02 / Review the requirements</legend><label>Requirements to compare<textarea name="requirements" required maxlength="3500" rows="3" placeholder="Review the suggestions or add your own, one per line">'+E(d.requirements)+'</textarea></label>'+notes+'</fieldset><fieldset><legend>03 / Add résumé text</legend><label>Résumé text<textarea name="resumeText" required maxlength="80000" rows="6" placeholder="Paste the relevant résumé text or read your saved file">'+E(d.text)+'</textarea></label><p class="mini-note">Comparison text is cleared when you leave this page. It isn’t sent or saved.</p><div class="actions"><button type="button" data-read-resume '+(!savedResume?'disabled':'')+'>'+E(fileLabel)+'</button><button type="button" data-manage-from-job>Manage résumé</button></div><p id="resume-read-status" role="status" class="mini-note">'+E(d.fileStatus)+'</p></fieldset><div class="actions"><button class="primary">Compare résumé</button><button type="button" data-clear-job>Clear comparison</button></div></form>')+snippets+'</div>';
 }
 function renderExplore(){
  return '<div class="wizard">'+card('Explore careers','<p class="muted">Optional inspiration if you aren’t sure what to enter. This doesn’t change your target or add anything to your profile.</p><ul class="requirements">'+rolePresets.map(([title,list])=>'<li><strong>'+E(title)+'</strong><p class="muted">'+E(skills(list).slice(0,3).join(' · '))+'</p></li>').join('')+'</ul><button class="primary" data-wizard>Type a target role</button>')+'</div>';
@@ -208,10 +224,15 @@ function renderExplore(){
 
 function render(){
  rememberFlow();
+ document.body.dataset.screen=tab;
  const intro=$('#intro');intro.hidden=tab!=='home';
  $('#workspace-heading').hidden=tab==='home';
+ $('#folio').textContent=pageNotes[tab]||'';
  $('#resume-plan').hidden=!role();
- $('#member-nav').hidden=!role()||Boolean(draftRole)||tab==='choose';
+ const member=Boolean(role())&&!draftRole&&tab!=='choose'&&tab!=='home';
+ $('#member-nav').hidden=!member;
+ $('#landing-nav').hidden=member||!['home','explore','jobCompare'].includes(tab);
+ document.title=tab==='home'?'SkillBridge · A field guide to the work you want':(pageNotes[tab]||'Your plan').split(' / ').at(-1)+' · SkillBridge';
  $('#journey').innerHTML=steps.some(([id])=>id===tab)?flowBox(tab):'';
  for(const button of document.querySelectorAll('[data-tab]'))button.setAttribute('aria-current',button.dataset.tab===tab?'page':'false');
  $('#view').innerHTML=({home:renderHome,choose:renderRole,onboard:renderWizardProfile,skills:renderSkills,resume:renderResume,match:renderMatch,profile:renderProfile,learning:renderLearning,practice:renderPractice,proof:renderProof,requirements:renderRequirements,builder:renderBuilder,jobCompare:renderJobCompare,explore:renderExplore})[tab]();
@@ -220,6 +241,7 @@ function render(){
 function uniqueId(){return globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random().toString(36).slice(2)}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||fileBusy)return;const d=b.dataset;
+ if(d.sampleStage!==undefined){changeSample(b);return}
  if(d.suggestJob!==undefined){readJobForm();if(!clean(jobCompare.job)){$('#toast').textContent='Paste a job description first.';return}jobCompare.suggestions=suggestSkills(jobCompare.job);if(!clean(jobCompare.requirements))jobCompare.requirements=jobCompare.suggestions.map(x=>x.skill).join('\u000a');jobCompare.result=null;render();$('#toast').textContent=jobCompare.suggestions.length?'Review the suggested requirements before comparing.':'No supported suggestions found. Enter the requirements you want to compare.';return}
  if(d.manageFromJob!==undefined){readJobForm();resumeReturn={job:jobCompare.job,requirements:jobCompare.requirements};navigate('resume');return}
  if(d.leaveResume!==undefined){leaveResume();return}
@@ -260,6 +282,9 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('input',e=>{const f=e.target.closest('form');if(!f)return;if(f.id==='target-form'){roleDraft=e.target.value;rememberFlow()}if(f.id==='short-profile-form'||f.id==='short-skills-form'){readStep('#'+f.id);if(f.id==='short-profile-form')wizardData.profileDone=false;else wizardData.skillsDone=false;rememberFlow()}if(f.id==='job-compare-form'&&jobCompare.result){jobCompare.result=null;$('#view > .compare-shell > section[aria-live]')?.remove()} });
 document.addEventListener('change',e=>{
+ if(e.target.matches('#resume-form input[type=file]')){
+  const file=e.target.files[0];$('#selected-file').textContent=file?'Selected: '+file.name:'';
+ }
  if(e.target.matches('select[name=degree]'))$('[data-custom-degree]').hidden=e.target.value!=='Other';
  if(e.target.matches('[data-review-check]')){
   const tag=e.target.dataset.reviewCheck;
@@ -278,7 +303,7 @@ document.addEventListener('submit',async e=>{
   readJobForm();
   const r=compareResume(jobCompare.text,jobCompare.requirements);
   if(!r.total){$('#toast').textContent='Enter at least one requirement to compare.';return}
-  jobCompare.result=r;render();$('#toast').textContent='Comparison ready.';return;
+  jobCompare.result=r;render();$('#toast').textContent='Comparison ready.';const result=$('#comparison-results');result?.focus();return;
  }
  if(f.id==='target-form'){
   if(normalize(draftRole?.title)!==normalize(data.title))draftRole={title:data.title,requirements:getPreset(data.title)};
