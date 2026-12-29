@@ -36,6 +36,11 @@ async function fits(page) {
     'Page should fit the viewport');
 }
 
+async function openComparison(page) {
+  if (await page.isVisible('#toggle')) await page.click('#toggle');
+  await page.click('nav:visible [data-tab=jobCompare]');
+}
+
 async function profile(page) {
   await page.fill('[name=name]', 'Test learner');
   await page.selectOption('[name=degree]', 'Bachelor of Technology');
@@ -110,7 +115,7 @@ test('Custom targets retain the edited requirements on reload and back', async t
 
 test('Job suggestions refresh, respect edits and clear private text on exit', async t => {
   const page = await open(t, 320);
-  await page.click('[data-tab=jobCompare]');
+  await openComparison(page);
   await page.fill('[name=job]', 'Python and SQL');
   await page.click('[data-suggest-job]');
   await page.fill('[name=job]', 'Docker and Kubernetes');
@@ -126,7 +131,7 @@ test('Job suggestions refresh, respect edits and clear private text on exit', as
   await page.click('[data-suggest-job]');
   assert.equal(await page.inputValue('[name=requirements]'), 'My manual list');
   await page.click('[data-tab=home]');
-  await page.click('[data-tab=jobCompare]');
+  await openComparison(page);
   assert.equal(await page.inputValue('[name=resumeText]'), '');
   assert.equal(await page.inputValue('[name=job]'), '');
 });
@@ -141,7 +146,7 @@ test('Local file replacement, TXT, DOCX and PDF extraction, download and deletio
     '[Content_Types].xml': strToU8('<Types/>'),
     'word/document.xml': strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Docker project</w:t></w:r></w:p></w:body></w:document>')
   });
-  await page.click('[data-tab=jobCompare]');
+  await openComparison(page);
   await page.fill('[name=job]', 'Docker required');
   await page.click('[data-suggest-job]');
   for (const [ext,buffer] of Object.entries({txt:Buffer.from('Docker project'),docx:Buffer.from(docx),pdf})) {
@@ -154,7 +159,7 @@ test('Local file replacement, TXT, DOCX and PDF extraction, download and deletio
     assert.equal(await page.inputValue('[name=requirements]'), 'Docker');
   }
   await page.reload();
-  await page.click('[data-tab=jobCompare]');
+  await openComparison(page);
   await page.click('[data-manage-from-job]');
   const download = page.waitForEvent('download');
   await page.click('[data-get-resume]');
@@ -181,4 +186,38 @@ test('An existing blank plan can accept suggestions without changing the saved p
   assert.equal(await page.innerText('.score'), '1 / 4');
   await page.click('nav [data-tab=profile]');
   assert.equal(await page.inputValue('[name=name]'), 'Existing learner');
+});
+
+test('The illustrated cover, menu, sample plan and career shortcuts work on a phone', async t => {
+  const page = await open(t, 375);
+  await page.evaluate(() => document.fonts.ready);
+  assert.ok(await page.evaluate(() => Array.from(document.images).every(img => img.naturalWidth > 0)));
+  await fits(page);
+  await page.click('#toggle');
+  await page.click('[data-modal=guide]');
+  assert.match(await page.innerText('dialog'), /How it works/);
+  await page.keyboard.press('Escape');
+  await page.click('[data-modal=sample]');
+  assert.match(await page.innerText('dialog'), /Cloud Engineer/);
+  await page.click('dialog form button');
+  assert.equal(await page.isVisible('#resume-plan'), false);
+  await page.click('[data-wizard="Data Analyst"]');
+  assert.match(await page.inputValue('[name=requirements]'), /Python/);
+  await page.click('#target-form .primary');
+  await page.fill('[name=name]', 'Test learner');
+  await page.selectOption('[name=degree]', 'Bachelor of Science');
+  await page.fill('[name=specialization]', 'Statistics');
+  await page.click('#short-profile-form .primary');
+  await page.click('[data-skill=SQL]');
+  await page.click('[data-skill=Python]');
+  await page.click('[data-skill=SQL]');
+  assert.equal(await page.inputValue('[name=completed]'), 'Python');
+  await page.click('#short-skills-form .primary');
+  await page.click('[data-skip-resume]');
+  assert.equal(await page.innerText('.score'), '1 / 4');
+  await page.click('.trail summary');
+  assert.equal(await page.locator('.trail details li').count(),8);
+  await page.click('.brand');
+  await page.click('#resume-plan');
+  assert.equal(await page.innerText('.score'), '1 / 4');
 });

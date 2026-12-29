@@ -1,3 +1,4 @@
+import {icon,printFor,popular,dialogs,fieldOf,fields} from './guide.mjs';
 import {clean,normalize,skills,match,safeUrl} from './model.mjs';
 import {rolePresets,degreeOptions,resourceFor,requirementsFor} from './resources.mjs';
 import {steps,roadmap,checkResume,loadResume,storeResume,removeResume} from './journey.mjs';
@@ -42,8 +43,8 @@ function navigate(t){
  if(tab==='jobCompare'&&t!=='jobCompare')jobCompare=emptyComparison();
  if(tab==='resume'&&t!=='resume')resumeReturn=null;
  tab=t;apply=false;render();
- if(t==='home')window.scrollTo(0,0);
- else $('#view h2')?.focus();
+ window.scrollTo(0,0);
+ if(t!=='home')$('#view h2')?.focus({preventScroll:true});
 }
 function launchWizard(title=''){draftRole=null;requirementsDraft=requirementsFor(title);roleDraft=title;wizardData=null;chosenSkill='';navigate('choose')}
 const ext=(url,label)=>safeUrl(url)?'<a href="'+E(safeUrl(url))+'" target="_blank" rel="noopener noreferrer">'+E(label)+'</a>':'';
@@ -60,8 +61,6 @@ const compare=r=>{
 };
 
 
-const nextText={choose:'Enter the role you’re aiming for.',onboard:'Add your name, education, and field of study.',skills:'Add the skills you can already use or leave the list blank.',resume:'Choose a résumé file or continue without one.',match:'Open the first skill you want to improve.',learning:'Review the lesson, then start the practice task.',practice:'Compare your work with the example, then mark practice done.',proof:'Save an example of what you made.'};
-const outcomes={choose:'Role set',onboard:'Profile entered',skills:'Skills listed',resume:'Résumé saved',match:'Plan built',learning:'First lesson reviewed',practice:'First practice done',proof:'Proof saved'};
 const needs=r=>r?compare(r).rows.filter(x=>!x.proof&&!x.stated).map(x=>x.skill):[];
 function currentGap(r){const list=needs(r);return list.includes(chosenSkill)?chosenSkill:(list[0]||'')}
 function markMilestone(type){
@@ -91,19 +90,37 @@ function flowBox(current){
  const skipped=[];
  if(wizardData?.skillsDone&&!skills(wizardData.completed).length||!setup&&r?.skillsSaved&&!skills(state.profile.completedSkills).length)skipped.push('skills');
  if(!setup&&state.resumeSkipped&&!savedResume)skipped.push('resume');
- const next=current==='learning'&&r&&!needs(r).length?'Return to your skill plan to review requirements and evidence.':current==='match'&&r?(!compare(r).total?'Add requirements for this role.':!needs(r).length?'Add proof to skills you already know, or set a different role.':nextText[current]):nextText[current];
- const complete=steps.filter(([key])=>done.includes(key)&&!skipped.includes(key)).map(([key])=>outcomes[key]);
- return '<section class="flowbox" aria-label="Your journey"><div class="row flow-head"><div><div class="eyebrow">Your roadmap</div><p><strong>Completed:</strong> '+(complete.length?complete.join(' · '):'No stages yet')+'</p></div><div class="flow-next"><strong>Next action</strong><p>'+next+'</p></div></div><ol>'+roadmap(current,done.filter(key=>!skipped.includes(key)),skipped).map(x=>'<li data-state="'+x.status+'" '+(x.status==='current'?'aria-current="step"':'')+'><strong>'+x.label+'</strong><span>'+({current:'You are here',complete:outcomes[x.key],skipped:'Skipped',upcoming:'Upcoming'})[x.status]+'</span></li>').join('')+'</ol></section>';
+ const index=steps.findIndex(([key])=>key===current);
+ if(current==='resume'&&!setup)return '';
+ const trail=roadmap(current,done.filter(key=>!skipped.includes(key)),skipped);
+ const active=trail.slice(index<4?0:4,index<4?4:8);
+ const item=x=>`<li data-state="${x.status}" ${x.status==='current'?'aria-current="step"':''}>
+  <span class="step">${x.status==='complete'?icon('check'):x.status==='skipped'?'–':active.indexOf(x)+1}</span>
+  <span>${x.label}</span></li>`;
+ return `<section class="trail" aria-label="Your roadmap"><ol>${active.map(item).join('')}</ol>
+ <details><summary>Full roadmap</summary><ol>${trail.map(x=>`<li><span>${x.label}</span><span>${x.status}</span></li>`).join('')}</ol></details></section>`;
+}
+
+function careerButton(title){
+ const list=skills(requirementsFor(title));
+ const preview=list.slice(0,2).map(x=>x.replace(' fundamentals',''));
+ return `<button class="career" data-wizard="${E(title)}">
+   <span class="row">${printFor(title)}${icon('up')}</span>
+   <strong>${E(title)}</strong>
+   <span class="summary">${E(preview.join(' · '))} <span>+${list.length-2} more</span></span>
+ </button>`;
 }
 function renderHome(){
- return '<div class="landing-points"><section class="panel"><div class="eyebrow">Discover</div><h2>Set your target</h2><p class="muted">Enter your role, then add your profile and skills.</p></section><section class="panel"><div class="eyebrow">Learn</div><h2>Know what to do next</h2><p class="muted">Follow a skill path with learning resources and a practical task.</p></section><section class="panel"><div class="eyebrow">Prove</div><h2>Show your work</h2><p class="muted">Save a résumé on this device and record proof from your work.</p></section></div>';
+ return `<section class="paths"><div class="row"><h2>Popular career paths</h2>
+  <button class="text-link" data-tab="explore">View all careers ${icon('arrow')}</button></div>
+  <div class="careers">${popular.map(careerButton).join('')}</div></section>`;
 }
 function renderRole(){
  const choices=rolePresets.map(([title])=>'<option value="'+E(title)+'"></option>').join('');
- const form='<form id="target-form"><label>Target role<input name="title" list="roles" value="'+E(roleDraft)+'" placeholder="e.g. Cloud Computing Engineer" required maxlength="140"></label><datalist id="roles">'+choices+'</datalist>'
-  +'<label>Required skills<small>Choose a suggested role or enter the skills for your own role, separated by commas or new lines.</small><textarea name="requirements" required maxlength="1500">'+E(requirementsDraft)+'</textarea></label>'
-  +'<div class="actions"><button class="primary">Next</button><button type="button" data-tab="home">Back</button></div></form>';
- return '<div class="wizard">'+card('What role are you aiming for?',form)+'</div>';
+ const form='<form id="target-form"><label>Target role<input name="title" list="roles" value="'+E(roleDraft)+'" placeholder="Choose a role or type your own" required maxlength="140"></label><datalist id="roles">'+choices+'</datalist>'
+  +'<label>Required skills<small>Edit the suggestions or add your own, separated by commas or new lines.</small><textarea name="requirements" required maxlength="1500">'+E(requirementsDraft)+'</textarea></label>'
+  +'<div class="actions"><button class="primary">Continue '+icon('arrow')+'</button><button type="button" data-tab="home">Back</button></div></form>';
+ return '<div class="wizard">'+card('What’s your target role?',form)+'</div>';
 }
 const initialWizard=()=>({name:state.profile.name,degree:state.profile.degree,otherDegree:state.profile.otherDegree,specialization:state.profile.specialization,completed:state.profile.completedSkills});
 function readStep(id){
@@ -114,16 +131,16 @@ function renderWizardProfile(){
  if(!draftRole)return renderRole();
  const p=wizardData??initialWizard();
  const field=(n,label,example)=>'<label>'+label+'<input name="'+n+'" value="'+E(p[n])+'" placeholder="'+E(example)+'" maxlength="140" required></label>';
- return '<div class="wizard">'+card('Build your profile','<p class="muted">Target role: '+E(draftRole.title)+'</p><form id="short-profile-form">'+field('name','Full name','e.g. Alex Patel')+select('degree','Education',degreeOptions,p.degree,'Select your qualification')+'<div data-custom-degree '+(p.degree==='Other'?'':'hidden')+'><label>Other qualification<input name="otherDegree" value="'+E(p.otherDegree)+'" '+(p.degree==='Other'?'required':'')+' placeholder="Enter the full qualification name" maxlength="140"></label></div>'+field('specialization','Field of study','e.g. Computer Science and Engineering')+'<div class="actions"><button class="primary">Next</button><button type="button" data-back-target>Back</button></div></form>')+'</div>';
+ return '<div class="wizard">'+card('Build your profile','<p class="muted">Target role: '+E(draftRole.title)+'</p><form id="short-profile-form">'+field('name','Full name','e.g. Alex Patel')+select('degree','Education',degreeOptions,p.degree,'Select your qualification')+'<div data-custom-degree '+(p.degree==='Other'?'':'hidden')+'><label>Other qualification<input name="otherDegree" value="'+E(p.otherDegree)+'" '+(p.degree==='Other'?'required':'')+' placeholder="Enter the full qualification name" maxlength="140"></label></div>'+field('specialization','Field of study','e.g. Computer Science and Engineering')+'<div class="actions"><button class="primary">Continue '+icon('arrow')+'</button><button type="button" data-back-target>Back</button></div></form>')+'</div>';
 }
 function renderSkills(){
  if(!draftRole)return renderRole();
  const p=wizardData??initialWizard();
- return '<div class="wizard">'+card('Which skills can you already use?','<p class="muted">Use commas or put one skill on each line. You can add more later.</p><form id="short-skills-form"><label>My skills<textarea name="completed" placeholder="e.g. Linux, Networking, Git" maxlength="1500">'+E(p.completed)+'</textarea></label><div class="actions"><button class="primary">Next</button><button type="button" data-back-profile>Back</button></div></form>')+'</div>';
+ return '<div class="wizard">'+card('Which skills do you know?','<p class="muted">Choose from the skills for your role or type your own. You can skip this step.</p><form id="short-skills-form"><div class="actions choices">'+skills(draftRole.requirements).map(x=>'<button type="button" data-skill="'+E(x)+'" aria-pressed="'+skills(p.completed).some(s=>normalize(s)===normalize(x))+'">'+E(x)+'</button>').join('')+'</div><label>My skills<small>Separate skills with commas or new lines.</small><textarea name="completed" placeholder="e.g. Linux, Networking, Git" maxlength="1500">'+E(p.completed)+'</textarea></label><div class="actions"><button class="primary">Continue '+icon('arrow')+'</button><button type="button" data-back-profile>Back</button></div></form>')+'</div>';
 }
 function renderResume(){
  if(fileLoading)return '<div class="wizard">'+card('Upload your résumé','<p role="status">Checking for a saved file…</p>')+'</div>';
- return '<div class="wizard">'+card('Upload your résumé','<p class="muted">Choose a PDF, DOCX, or TXT file up to 10 MB. The file stays on this browser. It is never submitted to employers. Text is only read if you choose to compare a job.</p>'+(savedResume?'<div class="card"><strong>Saved on this device</strong><p>'+E(savedResume.name)+' · '+Math.max(1,Math.ceil(savedResume.size/1024))+' KB</p><div class="actions"><button data-get-resume>Download saved file</button><button data-delete-resume>Remove file</button></div></div>':'')+'<form id="resume-form"><label>Résumé file<input name="resume" type="file" accept=".pdf,.docx,.txt"></label><div class="actions"><button class="primary">'+(savedResume?'Save and continue':'Upload and continue')+'</button><button type="button" data-skip-resume>'+(savedResume?'Continue with saved résumé':'Continue without résumé')+'</button><button type="button" '+(draftRole?'data-back-skills':'data-leave-resume')+'>Back</button></div></form>')+'</div>';
+ return '<div class="wizard">'+card('Upload your résumé','<p class="muted">PDF, DOCX, or TXT up to 10 MB. Your file stays in this browser. You can choose to read its text when comparing a job.</p>'+(savedResume?'<div class="card"><strong>Saved on this device</strong><p>'+E(savedResume.name)+' · '+Math.max(1,Math.ceil(savedResume.size/1024))+' KB</p><div class="actions"><button data-get-resume>Download saved file</button><button data-delete-resume>Remove file</button></div></div>':'')+'<form id="resume-form"><label>Résumé file<input name="resume" type="file" accept=".pdf,.docx,.txt"></label><div class="actions"><button class="primary">'+(savedResume?'Save and continue':'Upload and continue')+'</button><button type="button" data-skip-resume>'+(savedResume?'Continue with saved résumé':'Continue without résumé')+'</button><button type="button" '+(draftRole?'data-back-skills':'data-leave-resume')+'>Back</button></div></form>')+'</div>';
 }
 function finishSetup(){
  if(draftRole){
@@ -153,16 +170,56 @@ function renderMatch(){
  const m=compare(r);
  const emptyPlan=requirementsFor(r.title)?'Review the suggested skills in Edit requirements to start your plan.':'Use Edit requirements to enter the skills for this role.';
  const first=m.rows.find(x=>!x.proof&&!x.stated);
- const rows=m.rows.map(x=>'<li><div class="row"><strong>'+E(x.skill)+'</strong><span class="'+(x.proof||x.stated?'good':'gap')+'">'+(x.proof?'Evidence added':x.stated?'Self-reported':'To improve')+'</span></div>'+(x.proof?'<div class="muted">'+E(x.proof.artifact)+' '+ext(x.proof.url,'View artifact')+'</div>':x.stated?'<button data-proof="'+E(x.skill)+'">Add proof</button>':'<button data-learn="'+E(x.skill)+'">See resources</button>')+'</li>').join('');
- const roleDeck=state.roles.slice().sort((a,b)=>compare(b).score-compare(a).score).map(j=>'<button class="card '+(j.id===r.id?'selected':'')+'" data-role="'+E(j.id)+'" aria-pressed="'+(j.id===r.id)+'"><span class="row"><span>'+E(j.title)+'</span><span class="good">'+(compare(j).total?compare(j).score+'%':'Not scored')+'</span></span><small class="muted">'+E([j.company,j.location].filter(Boolean).join(' · ')||'Personal target')+'</small></button>').join('');
+ const rows=m.rows.map(x=>{
+  const status=x.proof?'Evidence added':x.stated?'Self-reported':'To improve';
+  const action=x.stated?`<button data-proof="${E(x.skill)}">Add proof</button>`:`<button data-learn="${E(x.skill)}">See resources</button>`;
+  return `<li><div class="row">
+    <div><strong>${E(x.skill)}</strong><small class="${x.proof||x.stated?'good':'gap'}">${status}</small></div>
+    ${x.proof?ext(x.proof.url,'View artifact'):action}</div>
+    ${x.proof?`<p class="muted">${E(x.proof.artifact)}</p>`:''}</li>`;
+ }).join('');
+ const sorted=state.roles.map(item=>({item,summary:compare(item)})).sort((a,b)=>b.summary.score-a.summary.score);
+ const roleDeck=sorted.map(({item,summary})=>`
+  <button class="card" data-role="${E(item.id)}" aria-pressed="${item.id===r.id}">
+   <span class="row"><span>${E(item.title)}</span><span class="good">${summary.total?summary.score+'%':'Not scored'}</span></span>
+   <small>${E([item.company,item.location].filter(Boolean).join(' · ')||'Personal target')}</small>
+  </button>`).join('');
  const href=safeUrl(r.url);
- return '<div class="grid">'+card(E(r.title),'<p class="muted">'+E([r.company,r.location].filter(Boolean).join(' · ')||'Personal career target')+'</p>'+(m.total?'<div class="row"><div><div class="eyebrow">Skills you can use</div><div class="score">'+m.have+' / '+m.total+'</div></div><strong>'+(m.total-m.have)+' to work on</strong></div><progress aria-label="Role skill coverage" max="'+m.total+'" value="'+m.have+'"></progress><p class="muted">'+m.covered+' with evidence. Coverage is based on your checklist, not hiring odds.</p>'+(first?'<div class="card"><div class="eyebrow">Start here</div><h3>'+E(first.skill)+'</h3><button class="primary" data-learn="'+E(first.skill)+'">Start learning</button></div>':'')+'<ul class="requirements">'+rows+'</ul>':'<p class="notice">'+emptyPlan+'</p>')+'<div class="actions"><button data-tab="profile">Edit skills</button><button data-edit-requirements="'+E(r.id)+'">Edit requirements</button></div>'+(href?'<p class="notice"><strong>Eligibility not verified.</strong> '+E(r.eligibility||'Check eligibility on the employer page.')+'</p><div class="actions"><button class="primary" data-review>Review application</button></div>':'')+(apply&&href?'<div class="card" id="application-preview"><h3>Application preview</h3><p>'+E(state.profile.name||'Your profile')+' · '+E(r.title)+'</p><p class="muted">Nothing has been sent.</p>'+ext(href,'Confirm and open the application page')+'</div>':''))+card('Your target roles','<p class="muted">Switch between roles or add a new one.</p><div class="deck">'+roleDeck+'</div><div class="actions"><button data-new-target>Add a target role</button><button data-tab="resume">Manage résumé</button><button class="primary" data-tab="jobCompare">Compare a job</button><button data-tab="builder">Add a real job listing</button></div>')+'</div>';
+ const preview=href?`<p class="notice"><strong>Eligibility not verified.</strong> ${E(r.eligibility||'Check eligibility on the employer page.')}</p>
+ <div class="actions"><button class="primary" data-review>Review application</button></div>
+ ${apply?`<div class="card" id="application-preview"><h3>Application preview</h3>
+  <p>${E(state.profile.name||'Your profile')} · ${E(r.title)}</p><p>Nothing has been sent.</p>
+  ${ext(href,'Confirm and open the application page')}</div>`:''}`:'';
+ const coverage=m.total?`
+  <div class="row progress-label"><div class="score">${m.have} / ${m.total}</div>
+   <div>Skills covered<small>${m.covered} with evidence</small></div>
+   <span>${m.total-m.have} to work on</span></div>
+  <progress aria-label="Role skill coverage" max="${m.total}" value="${m.have}"></progress>
+  ${first?`<div class="card next-lesson"><div class="eyebrow">Learn next</div><h3>${E(first.skill)}</h3>
+  <button class="primary" data-learn="${E(first.skill)}">Start learning ${icon('arrow')}</button></div>`:''}
+  <ul class="requirements">${rows}</ul>`:`<p class="notice">${emptyPlan}</p>`;
+ return `<div class="grid">
+  <section class="panel"><div class="row role-heading"><div><h2>${E(r.title)}</h2>
+   <p class="muted">${E([r.company,r.location].filter(Boolean).join(' · ')||'Personal career target')}</p></div>
+   ${printFor(r.title)}</div>
+   ${coverage}<div class="actions"><button data-tab="profile">Edit skills</button>
+   <button data-edit-requirements="${E(r.id)}">Edit requirements</button></div>${preview}
+  </section>
+  <aside class="panel"><h2>Your roles</h2><div class="deck">${roleDeck}</div>
+   <button class="text-link" data-new-target>+ Add a target role</button>
+   <div class="tools">
+    <button data-tab="resume">Manage résumé ${icon('arrow')}</button>
+    <button data-tab="jobCompare">Compare a job ${icon('arrow')}</button>
+    <button data-tab="builder">Add a job or course ${icon('arrow')}</button>
+   </div>
+   <p class="mini-note">Percentages show your skill coverage based on your checklist and evidence.</p>
+  </aside></div>`;
 }
 function renderProfile(){
  const p=state.profile;
  const field=(n,label,place,type='text')=>'<label>'+label+'<input name="'+n+'" type="'+type+'" value="'+E(p[n])+'" placeholder="'+E(place)+'" maxlength="300"></label>';
  const evidence=state.evidence.map((x,i)=>'<div class="card"><div class="row"><strong>'+E(x.skill)+'</strong><button type="button" data-remove="'+i+'" aria-label="Remove '+E(x.skill)+' evidence">Remove</button></div><p>'+E(x.artifact)+'</p>'+ext(x.url,'View artifact')+'</div>').join('');
- return '<div class="grid">'+card('Your profile','<p class="muted">Examples are placeholders, not saved answers. Your edits stay on this browser.</p><form id="profile-form">'+field('name','Full name','e.g. Alex Patel')+select('degree','Education',degreeOptions,p.degree,'Select a qualification')+'<div data-custom-degree '+(p.degree==='Other'?'':'hidden')+'>'+field('otherDegree','Other qualification','Enter the full qualification name')+'</div>'+field('specialization','Field of study','e.g. Computer Science and Engineering')+field('github','GitHub or portfolio URL','e.g. https://github.com/your-name','url')+area('completedSkills','Completed skills',p.completedSkills)+area('projects','Projects',p.projects)+area('certifications','Certifications',p.certifications)+'<button class="primary">Save profile</button></form>')+'<div class="deck">'+card('Your résumé','<p id="saved-file" class="muted">'+(savedResume?'Saved on this browser: '+E(savedResume.name):'No file saved yet.')+'</p><button data-tab="resume">Manage résumé</button> <button data-tab="jobCompare">Compare a job</button>')+card('Skill evidence','<p class="muted">Add a project, notebook or other artifact to support your skills.</p><div class="deck">'+evidence+'</div>'+evidenceForm(''))+'</div></div>';
+ return '<div class="grid">'+card('Your profile','<p class="muted">Changes are saved in this browser.</p><form id="profile-form">'+field('name','Full name','e.g. Alex Patel')+select('degree','Education',degreeOptions,p.degree,'Select a qualification')+'<div data-custom-degree '+(p.degree==='Other'?'':'hidden')+'>'+field('otherDegree','Other qualification','Enter the full qualification name')+'</div>'+field('specialization','Field of study','e.g. Computer Science and Engineering')+field('github','GitHub or portfolio URL','e.g. https://github.com/your-name','url')+area('completedSkills','Completed skills',p.completedSkills)+area('projects','Projects',p.projects)+area('certifications','Certifications',p.certifications)+'<button class="primary">Save profile</button></form>')+'<div class="deck">'+card('Your résumé','<p id="saved-file" class="muted">'+(savedResume?'Saved on this browser: '+E(savedResume.name):'No file saved yet.')+'</p><button data-tab="resume">Manage résumé</button> <button data-tab="jobCompare">Compare a job</button>')+card('Skill evidence','<p class="muted">Add a project, notebook or other artifact to support your skills.</p><div class="deck">'+evidence+'</div>'+evidenceForm(''))+'</div></div>';
 }
 function evidenceForm(prefill){return '<form id="evidence-form" class="section"><h3>Add proof of a skill</h3>'+input('skill','Skill',prefill,true)+area('artifact','What did you build or demonstrate?', '',true)+input('url','Artifact link (optional)', '',false,'url')+'<button class="primary">Save evidence</button></form>'}
 function renderLearning(){
@@ -179,7 +236,7 @@ function renderLearning(){
  let focusContent=focus?'<h3>'+E(focus)+'</h3>':(compare(r).total?'<p class="good">No remaining gaps against your current list.</p>':'<p class="notice">Add requirements in My skill plan to start learning.</p>');
  if(resource)focusContent+='<div class="card"><p class="eyebrow">Curated starting point</p><h3>'+E(resource.title)+'</h3><p>'+E(resource.task)+'</p><div class="actions">'+ext(resource.url,'Open learning website')+ext(resource.video,resource.videoLabel)+'</div></div>';
  else if(focus)focusContent+='<div class="card"><p>No curated course for this skill yet. These links search for resources; they are not endorsements.</p><div class="actions">'+ext(yt,'Search YouTube')+ext('https://www.coursera.org/search?query='+encodeURIComponent(focus),'Browse course results')+'</div><p class="muted">Practice: create a small project using this skill and document how you verified the result.</p></div>';
- if(focus)focusContent+='<div class="actions"><button class="primary" data-mark-lesson>Mark lesson reviewed and start practice</button></div>';
+ if(focus)focusContent+='<div class="actions"><button class="primary" data-mark-lesson>Finish lesson &amp; start practice</button></div>';
  return '<div class="grid">'+card('Learn the next skill','<p class="muted">Target role: '+E(r.title)+'</p><div class="actions">'+gaps.map(x=>'<button data-focus="'+E(x)+'" aria-pressed="'+(x===focus)+'">'+E(x)+'</button>').join('')+'</div>'+focusContent)+'<div class="deck">'+library+card('What comes next?','<p class="muted">Use the resource, try the practice task, then save a result you can show.</p><button data-tab="match">Back to skill plan</button>')+'</div></div>';
 }
 function renderPractice(){
@@ -192,7 +249,7 @@ function renderPractice(){
  const checked=state.reviews[tag]??[];
  const examples={'cloud fundamentals':'A short diagram naming compute, storage, and networking, plus who secures each layer.','identity and access management':'An access matrix with roles as rows, resources as columns, and only the permissions each role needs.','networking':'A diagram that traces a page load from DNS resolution to the HTTPS response.','sql':'A two-table query, its result, and a note explaining which records a join includes.'};
  const example=examples[normalize(focus)]||'A small working artifact, a short note explaining how to reproduce it, and one result or limitation.';
- return '<div class="wizard">'+card('Practice: '+E(focus),'<p>'+E(resource?.task||'Create a small project using this skill and document the result.')+'</p><div class="card"><h3>What good looks like</h3><p>'+E(example)+'</p></div><h3 class="section">Self-check</h3><p class="muted">These are your checks, not an automatic grade.</p><p class="good" id="review-progress" aria-live="polite">'+checked.length+' of 3 checks marked</p><div class="chips">'+checks.map((c,i)=>'<label><input type="checkbox" data-review-check="'+E(tag)+'" value="'+i+'" '+(checked.includes(i)?'checked':'')+'> '+E(c)+'</label>').join('')+'</div><div class="actions"><button class="primary" data-mark-practice>Mark practice done and add proof</button><button data-tab="learning">Back to lesson</button></div>')+'</div>';
+ return '<div class="wizard">'+card('Practice: '+E(focus),'<p>'+E(resource?.task||'Create a small project using this skill and document the result.')+'</p><div class="card"><h3>What good looks like</h3><p>'+E(example)+'</p></div><h3 class="section">Self-check</h3><p class="muted">These are your checks, not an automatic grade.</p><p class="good" id="review-progress" aria-live="polite">'+checked.length+' of 3 checks marked</p><div class="chips">'+checks.map((c,i)=>'<label><input type="checkbox" data-review-check="'+E(tag)+'" value="'+i+'" '+(checked.includes(i)?'checked':'')+'> '+E(c)+'</label>').join('')+'</div><div class="actions"><button class="primary" data-mark-practice>Finish practice &amp; add proof</button><button data-tab="learning">Back to lesson</button></div>')+'</div>';
 }
 function renderProof(){
  const focus=currentGap(role());
@@ -215,28 +272,91 @@ function renderJobCompare(){
  const notes=d.suggestions.length?'<details id="suggestion-sources"><summary>See where the suggestions came from</summary><ul class="requirements">'+d.suggestions.map(x=>'<li><strong>'+E(x.skill)+'</strong><p class="muted">'+E(x.excerpt)+'</p></li>').join('')+'</ul></details>':'';
  const fileLabel=savedResume?'Read saved résumé: '+savedResume.name:'No saved résumé available';
  const snippets=picked?'<section class="panel" id="comparison-results" tabindex="-1" aria-live="polite"><h2>Comparison results</h2><p><strong>'+picked.matches.length+' of '+picked.total+'</strong> reviewed requirements were mentioned in the résumé text.</p><p class="muted">A mention is not independent verification. A missing mention is not proof that you lack the skill.</p><h3>Found in the résumé</h3>'+(picked.matches.length?'<ul class="requirements">'+picked.matches.map(x=>'<li><strong>'+E(x.skill)+'</strong><blockquote>'+E(x.excerpt)+'</blockquote></li>').join('')+'</ul>':'<p class="muted">No reviewed skills were found in the text you provided.</p>')+'<h3>Not found in the résumé</h3>'+(picked.gaps.length?'<ul class="requirements">'+picked.gaps.map(x=>{const a=resourceFor(x.skill);return '<li><strong>'+E(x.skill)+'</strong><p>'+E(a?.task||x.nextStep||'If you know this skill, add a specific example to your résumé. Otherwise, practice it and document the result.')+'</p>'+(a?ext(a.url,'Open a learning resource'):'')+'</li>'}).join('')+'</ul>':'<p class="muted">All reviewed requirements had a résumé mention.</p>')+'</section>':'';
- return '<div class="compare-shell">'+card('Compare a job','<p class="muted">Paste the job description, review the skills, then compare them with résumé text. This does not change your profile, predict hiring, or apply for a job.</p><form id="job-compare-form"><label>Job description<textarea name="job" required maxlength="24000" rows="6" placeholder="Paste the job description and requirements">'+E(d.job)+'</textarea></label><div class="actions"><button type="button" data-suggest-job>Suggest skills from the job</button></div><label>Requirements to compare<textarea name="requirements" required maxlength="3500" rows="3" placeholder="Review the suggestions or add your own, one per line">'+E(d.requirements)+'</textarea></label>'+notes+'<label>Résumé text<textarea name="resumeText" required maxlength="80000" rows="6" placeholder="Paste the relevant résumé text or read your saved file">'+E(d.text)+'</textarea></label><p class="mini-note">Comparison text is cleared when you leave this page. It isn’t sent or saved.</p><div class="actions"><button type="button" data-read-resume '+(!savedResume?'disabled':'')+'>'+E(fileLabel)+'</button><button type="button" data-manage-from-job>Manage résumé</button></div><p id="resume-read-status" role="status" class="mini-note">'+E(d.fileStatus)+'</p><div class="actions"><button class="primary">Compare résumé</button><button type="button" data-clear-job>Clear comparison</button></div></form>')+snippets+'</div>';
+ return `<div class="compare-shell">
+  <section class="panel"><h2>Compare a job</h2>
+  <p class="muted">Find out which skills a job asks for and where they appear in your résumé.</p>
+  <form id="job-compare-form">
+   <div>
+    <label>1. Job description<textarea name="job" required maxlength="24000" rows="6" placeholder="Paste the job description and requirements">${E(d.job)}</textarea></label>
+    <button type="button" data-suggest-job>Suggest skills from the job</button>
+    <label>2. Requirements to compare<textarea name="requirements" required maxlength="3500" rows="3" placeholder="Review the suggestions or add your own, one per line">${E(d.requirements)}</textarea></label>
+    ${notes}
+   </div>
+   <div>
+    <label>3. Résumé text<textarea name="resumeText" required maxlength="80000" rows="10" placeholder="Paste résumé text or read your saved file">${E(d.text)}</textarea></label>
+    <div class="actions">
+     <button type="button" data-read-resume ${!savedResume?'disabled':''}>${E(fileLabel)}</button>
+     <button type="button" data-manage-from-job>Manage résumé</button>
+    </div>
+    <p id="resume-read-status" role="status" class="mini-note">${E(d.fileStatus)}</p>
+    <p class="privacy">${icon('lock')} Comparison text stays in this browser and clears when you leave.</p>
+   </div>
+   <div class="actions"><button class="primary">Compare résumé ${icon('arrow')}</button>
+   <button type="button" data-clear-job>Clear comparison</button></div>
+  </form></section>${snippets}</div>`;
 }
 function renderExplore(){
- return '<div class="wizard">'+card('Explore careers','<p class="muted">Optional inspiration if you aren’t sure what to enter. This doesn’t change your target or add anything to your profile.</p><ul class="requirements">'+rolePresets.map(([title,list])=>'<li><strong>'+E(title)+'</strong><p class="muted">'+E(skills(list).slice(0,3).join(' · '))+'</p><button data-wizard="'+E(title)+'">Use this role</button></li>').join('')+'</ul><button class="primary" data-wizard>Type a target role</button>')+'</div>';
+ const groups=Object.entries(fields).map(([field,label])=>{
+  const roles=rolePresets.filter(([title])=>fieldOf(title)===field);
+  const choices=roles.map(([title,list])=>`<button data-wizard="${E(title)}">
+    <span><strong>${E(title)}</strong><small>${E(skills(list).join(' · '))}</small></span>${icon('arrow')}</button>`).join('');
+  return `<section class="field"><div>${printFor(roles[0][0])}<h3>${label}</h3></div><div>${choices}</div></section>`;
+ });
+ return `<section class="directory">
+  <div class="row"><h2>Explore careers</h2><button data-wizard>Enter a different role ${icon('arrow')}</button></div>
+  <p class="muted">Pick a role to review the skills and tailor your plan.</p>
+  ${groups.join('')}</section>`;
 }
 
-
+const menu=$('#toggle');
+function setMenu(open){
+ menu.setAttribute('aria-expanded',String(open));
+ $('#links').classList.toggle('open',open);
+}
+document.addEventListener('keydown',e=>{
+ if(!$('dialog').open&&e.key==='Escape'&&$('.trail details[open]')){$('.trail details').open=false;$('.trail summary').focus()}
+ if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){setMenu(false);menu.focus()}
+});
 function render(){
  rememberFlow();
- const intro=$('#intro');intro.hidden=tab!=='home';
- $('#workspace-heading').hidden=tab==='home';
+ setMenu(false);
+ const home=tab==='home';
+ const setup=tab==='choose'||Boolean(draftRole);
+ const member=Boolean(role())&&!setup;
+ document.body.dataset.screen=tab;
+ $('#intro').hidden=!home;
+ $('#intro [data-wizard]').hidden=Boolean(role());
  $('#resume-plan').hidden=!role();
- $('#member-nav').hidden=!role()||Boolean(draftRole)||tab==='choose';
+ $('#member-nav').hidden=!member;
+ $('#public-nav').hidden=member||setup;
+ $('#links').hidden=setup;
+ menu.hidden=setup||member;
+ $('#exit').hidden=!setup;
  $('#journey').innerHTML=steps.some(([id])=>id===tab)?flowBox(tab):'';
  for(const button of document.querySelectorAll('[data-tab]'))button.setAttribute('aria-current',button.dataset.tab===tab?'page':'false');
  $('#view').innerHTML=({home:renderHome,choose:renderRole,onboard:renderWizardProfile,skills:renderSkills,resume:renderResume,match:renderMatch,profile:renderProfile,learning:renderLearning,practice:renderPractice,proof:renderProof,requirements:renderRequirements,builder:renderBuilder,jobCompare:renderJobCompare,explore:renderExplore})[tab]();
  const h=$('#view h2');if(h)h.tabIndex=-1;
+ document.title=home?'SkillBridge · Career planner':(h?.textContent||'Career planner')+' · SkillBridge';
 }
 function uniqueId(){return globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random().toString(36).slice(2)}
 document.addEventListener('click',async e=>{
+ if(!e.target.closest('header'))setMenu(false);
+ const expanded=$('.trail details[open]');
+ if(expanded&&!expanded.contains(e.target))expanded.open=false;
  const b=e.target.closest('button');if(!b||fileBusy)return;const d=b.dataset;
  $('#toast').textContent='';
+ if(b===menu){setMenu(menu.getAttribute('aria-expanded')!=='true');return}
+ setMenu(false);
+ if(d.modal){
+  $('#modal-content').innerHTML=dialogs[d.modal];$('dialog').showModal();return;
+ }
+ if(b.closest('#modal-content'))$('dialog').close();
+ if(d.skill){
+  const field=$('[name=completed]'),list=skills(field.value);
+  const filtered=list.filter(s=>normalize(s)!==normalize(d.skill));
+  if(filtered.length===list.length)filtered.push(d.skill);
+  field.value=filtered.join(', ');field.dispatchEvent(new Event('input',{bubbles:true}));return;
+ }
  if(d.suggestJob!==undefined){
   readJobForm();
   if(!clean(jobCompare.job)){$('#toast').textContent='Paste a job description first.';return}
@@ -295,7 +415,12 @@ document.addEventListener('input',e=>{const f=e.target.closest('form');if(!f)ret
    roleDraft=e.target.value;
   }
   requirementsDraft=field.value;rememberFlow();
- }if(f.id==='short-profile-form'||f.id==='short-skills-form'){readStep('#'+f.id);if(f.id==='short-profile-form')wizardData.profileDone=false;else wizardData.skillsDone=false;rememberFlow()}if(f.id==='job-compare-form'){
+ }
+ if(f.id==='short-skills-form'){
+  const values=skills(e.target.value).map(normalize);
+  for(const choice of f.querySelectorAll('[data-skill]'))choice.setAttribute('aria-pressed',String(values.includes(normalize(choice.dataset.skill))));
+ }
+ if(f.id==='short-profile-form'||f.id==='short-skills-form'){readStep('#'+f.id);if(f.id==='short-profile-form')wizardData.profileDone=false;else wizardData.skillsDone=false;rememberFlow()}if(f.id==='job-compare-form'){
   $('#toast').textContent='';
   jobCompare.result=null;$('#comparison-results')?.remove();
   if(e.target.name==='job'){
