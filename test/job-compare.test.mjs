@@ -12,3 +12,12 @@ assert.equal(compareResume('Used C++, C# and .NET.','C++, C#, .NET').total,3);
 
 });
 
+
+test('matches across varied whitespace and handles Unicode boundaries and overlapping phrases',()=>{
+ const skills='Java, SQL, C++, C#, user research, data data, R&D';
+ const found=compareResume('JavaScript, éSQL, C+++ and C#.\nUser\t research, xdata data data. R&D',skills);
+ assert.deepEqual(found.matches.map(x=>x.skill),['C#','user research','data data','R&D']);
+ assert.equal(compareResume('𐐀SQL SQLβ', 'SQL').matches.length,0);
+ assert.equal(compareResume('Not familiar with SQL. Built a report in SQL.', 'SQL').matches.length,1);
+ assert.equal(suggestSkills('No Java required.\nUsed Java and Git.')[0].excerpt,'Used Java and Git.');
+});

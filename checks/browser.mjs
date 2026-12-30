@@ -221,3 +221,43 @@ test('The illustrated cover, menu, sample plan and career shortcuts work on a ph
   await page.click('#resume-plan');
   assert.equal(await page.innerText('.score'), '1 / 4');
 });
+
+test('Touch and desktop navigation work before the image and fonts finish loading', async () => {
+  for (const mobile of [true,false]) {
+    const page = await browser.newPage({
+      viewport: mobile ? {width:390,height:844} : {width:1440,height:900},
+      isMobile:mobile, hasTouch:mobile, deviceScaleFactor:mobile ? 2 : 1
+    });
+    page.setDefaultTimeout(8000);
+    const assets = [];
+    let release;
+    const gate = new Promise(resolve => { release=resolve; });
+    await page.route('**/assets/**', async route => {
+      assets.push(route.request().url());
+      await gate;
+      await route.continue();
+    });
+    try {
+      await page.goto(url,{waitUntil:'domcontentloaded'});
+      assert.equal(await page.locator('.scene').evaluate(img=>img.complete),false);
+      const start = page.locator('#intro [data-wizard]');
+      if(mobile) await start.tap();
+      else await start.click();
+      await page.waitForSelector('#target-form');
+      await fits(page);
+      release();
+      await page.waitForLoadState('load');
+      await page.evaluate(()=>document.fonts.ready);
+      await page.click('#exit');
+      await fits(page);
+      assert.equal(assets.filter(path=>path.endsWith('.webp')).length,1);
+      assert.ok(assets.length<=3, 'Only one illustration and two fonts should be needed');
+      const startup = await page.evaluate(()=>performance.getEntriesByType('resource')
+        .filter(r=>r.name.startsWith('http')).map(r=>r.name));
+      assert.ok(startup.every(path=>path.includes('/assets/')), 'No extra scripts or document readers at startup');
+    } finally {
+      release();
+      await page.close();
+    }
+  }
+});
