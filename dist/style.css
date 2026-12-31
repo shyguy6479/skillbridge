@@ -39,7 +39,7 @@ h2[tabindex="-1"]:focus,#comparison-results:focus{outline:none}
 .muted,.mini-note,small,.privacy{color:var(--muted)}
 .mini-note,small,.privacy{font-size:14px}
 .eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:750;color:var(--blue)}
-.text-link,nav button,.brand,#exit,#toggle,footer button,.sample,dialog form button{border:0;padding:0;border-radius:0}
+.text-link,nav button,.brand,#exit,#toggle,footer button,.sample,dialog>form[method=dialog] button{border:0;padding:0;border-radius:0}
 .text-link,.sample{color:var(--blue);min-height:42px}
 
 /* Masthead */
@@ -191,7 +191,7 @@ blockquote{padding-left:18px;border-left:3px solid var(--blue);color:var(--muted
 #comparison-results h3{margin-top:26px}
 dialog{width:min(530px,92vw);max-height:88svh;overscroll-behavior:contain;color:var(--ink);box-shadow:0 12px 22px #0d224618,0 28px 65px #0d224625}
 dialog::backdrop{background:#071b39a6}
-dialog form button{position:absolute;right:14px;top:13px;width:40px;height:40px}
+dialog>form[method=dialog] button{position:absolute;right:14px;top:13px;width:40px;height:40px}
 dialog h2{padding-right:22px;margin:10px 0 16px}
 dialog .primary{margin-top:24px}
 dialog .requirements li{display:flex;justify-content:space-between;gap:18px;padding:9px 0}
@@ -324,3 +324,46 @@ dialog .requirements li{display:flex;justify-content:space-between;gap:18px;padd
  #member-nav button{font-size:12px}
 }
 .design{--tint:#e6def9;color:#604192}
+
+/* Accounts */
+.account-controls{display:flex;align-items:center;gap:10px}
+#account{border-color:var(--blue);color:var(--blue);min-height:44px}
+#links{margin-left:auto}
+#sync-status{font-size:13px;color:#08614f;font-weight:650}
+#sync-warning{position:sticky;top:4px;z-index:8;background:#ffeddb;padding:12px 16px;color:#782d11;border-radius:12px}
+#sync-warning button{margin:4px;border-color:currentColor}
+#account-close{position:absolute;top:12px;right:12px;width:44px;height:44px;padding:0;border:none}
+#account-fields .primary{margin-top:8px}
+#account-fields form .primary{width:100%}
+#account-fields .text-link{margin-top:10px}
+#account-fields .actions button{margin-top:0}
+#account-fields .danger,#account-message{color:#923017}
+#account-message:empty{display:none}
+#account-fields label{margin-top:14px}
+@media(max-width:1100px){
+ .bar{gap:10px}
+ #account{font-size:14px;padding:8px 12px}
+ nav .compare{padding:9px}
+ nav{gap:15px}
+ #member-nav{gap:12px}
+ .account-controls{gap:6px}
+}
+@media(max-width:940px){
+ .bar:has(#member-nav:not([hidden])){flex-wrap:wrap;gap:0;padding-top:10px}
+ #links:has(#member-nav:not([hidden])){order:4;flex-basis:100%}
+ #member-nav{justify-content:space-between;gap:0 12px;flex-wrap:wrap}
+ #member-nav .compare{position:static;font-size:inherit;border:0;padding:0;min-height:44px}
+}
+@media(max-width:780px){
+ .bar{gap:0}
+ .account-controls{margin-left:auto}
+ #toggle{order:3}
+ #member-nav .compare{font-size:14px}
+ #sync-status{font-size:12px}
+}
+@media(max-width:400px){
+ #account{font-size:13px;padding:6px 9px}
+ #member-nav .compare{font-size:13px}
+ .account-controls{flex-direction:column-reverse;gap:0}
+ #sync-status{font-size:11px}
+}

@@ -32,7 +32,7 @@ export const dialogs = {
  <li>Cloud fundamentals <span class="gap">Learn next</span></li><li>Identity and access management <span class="gap">To learn</span></li></ul>
  <div class="card"><h3>First project</h3>Draw a map of a small web app showing where it stores data, runs code, and connects to the internet.</div>
  <button class="primary" data-wizard>Build my own plan ${icon('arrow')}</button>`,
- privacy:`<h2 id="modal-heading">Your data</h2><p>SkillBridge saves your profile, plans, projects, and any résumé you choose to save in this browser on this device. They won’t sync to another device.</p>
- <p>You can remove your résumé under Manage résumé. Clearing this site’s browser data deletes your saved work.</p>
+ privacy:`<h2 id="modal-heading">Your data</h2><p>Guest profiles and plans stay in this browser. When you sign in, SkillBridge saves your profile, roles, courses, progress and evidence in your account so you can access them on other devices. Résumé files stay on this device.</p>
+ <p>You can remove your résumé under Manage résumé. Clearing site data removes local work. To erase your online plan, use Delete account.</p>
  <p>Proof drafts stay in this tab until you save or close it. A file read once for a comparison is never saved. Comparison text clears when you leave. Links to lessons and employers open external sites.</p>`
 };

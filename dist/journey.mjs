@@ -44,7 +44,7 @@ function withResume(mode,operation){
   };
  });
 }
-export const loadResume=()=>withResume('readonly',x=>x.get('resume'));
-export const storeResume=file=>withResume('readwrite',x=>x.put(file,'resume'));
-export const removeResume=()=>withResume('readwrite',x=>x.delete('resume'));
-
+const resumeKey=id=>id?'resume:'+id:'resume';
+export const loadResume=id=>withResume('readonly',x=>x.get(resumeKey(id)));
+export const storeResume=(file,id)=>withResume('readwrite',x=>x.put(file,resumeKey(id)));
+export const removeResume=id=>withResume('readwrite',x=>x.delete(resumeKey(id)));

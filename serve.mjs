@@ -1,3 +1,4 @@
+import account from './api/account.js';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {extname, resolve, sep} from 'node:path';
@@ -10,6 +11,7 @@ export function serve(port) {
   return createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      if (path === '/api/account') return account(req, res);
       const file = resolve(root, path === '/' ? 'index.html' : '.' + path);
       if (!file.startsWith(root) || file.includes(sep + '.')) throw new Error('Invalid path');
       const body = await readFile(file);

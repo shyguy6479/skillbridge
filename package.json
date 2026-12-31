@@ -10,14 +10,16 @@
     "test": "node --test",
     "start": "npm run build && node serve.mjs",
     "dev": "npm start",
-    "test:browser": "npm run build && node --test checks/browser.mjs"
+    "test:browser": "npm run build && node --test checks/browser.mjs",
+    "test:accounts": "npm run build && node --test checks/accounts.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "6.0.1",
     "@fontsource-variable/newsreader": "6.0.2",
     "esbuild-wasm": "0.28.2",
     "fflate": "0.8.4",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "6.5.438",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "playwright-core": "1.66.1"

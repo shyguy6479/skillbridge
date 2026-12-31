@@ -1,3 +1,4 @@
+import {accountId,startAccount,savePlan,planRevision} from './accounts.mjs';
 import {icon,printFor,popular,dialogs,fieldOf,fields} from './guide.mjs';
 import {clean,normalize,skills,match,safeUrl} from './model.mjs';
 import {rolePresets,degreeOptions,resourceFor,practiceFor,requirementsFor} from './resources.mjs';
@@ -5,7 +6,7 @@ import {steps,roadmap,checkResume,loadResume,storeResume,removeResume} from './j
 import {suggestSkills,compareResume} from './job-compare.mjs';
 import {readResume} from './resume-reader.mjs';
 const starter={profile:{name:'',education:'',degree:'',otherDegree:'',specialization:'',github:'',projects:'',certifications:'',completedSkills:''},evidence:[],roles:[],courses:[],role:'',practice:[],reviews:{},milestones:{}};
-const key='skillbridge-v2';let state=starter;
+const key='skillbridge-v2';let state=JSON.parse(JSON.stringify(starter));
 try{
  const saved=JSON.parse(localStorage.getItem(key));
  if(saved){
@@ -32,13 +33,39 @@ try{
 }catch{}
 let tab='home';let chosenSkill='';let apply=false;let draftRole=null;let savedResume=null;let requirementsDraft='';let roleDraft='';let wizardData=null;let fileLoading=true;let fileBusy=false;let resumeReturn=null;
 const $=s=>document.querySelector(s);
-const flowKey='skillbridge-active-journey';
-try{const v=JSON.parse(localStorage.getItem(flowKey));if(v&&steps.some(([t])=>t===v.tab)&&(v.tab==='choose'||v.draftRole||state.roles.length)){tab=v.tab;draftRole=v.draftRole;roleDraft=v.roleDraft||'';requirementsDraft=v.requirementsDraft??(v.draftRole?.requirements||requirementsFor(roleDraft));wizardData=v.wizardData;chosenSkill=v.chosenSkill||''}}catch{}
-function rememberFlow(){try{localStorage.setItem(flowKey,JSON.stringify({tab,draftRole,roleDraft,requirementsDraft,wizardData,chosenSkill}))}catch{}}
+const guestFlow='skillbridge-active-journey';
+const flowKey=()=>accountId()?guestFlow+':'+accountId():guestFlow;
+const flowStore=()=>accountId()?sessionStorage:localStorage;
+function restoreFlow(){
+ try{
+  const v=JSON.parse(flowStore().getItem(flowKey()));
+  if(!v||!steps.some(([t])=>t===v.tab))return;
+  if(v.tab!=='choose'&&!v.draftRole&&!state.roles.length)return;
+  if(accountId()&&!v.draftRole&&v.revision!==planRevision())return;
+  tab=v.tab;
+  draftRole=v.draftRole;
+  roleDraft=v.roleDraft||'';
+  requirementsDraft=v.requirementsDraft??(draftRole?.requirements||requirementsFor(roleDraft));
+  wizardData=v.wizardData;
+  chosenSkill=v.chosenSkill||'';
+ }catch{}
+}
+function rememberFlow(){
+ try{
+  flowStore().setItem(flowKey(),JSON.stringify({tab,draftRole,roleDraft,requirementsDraft,wizardData,chosenSkill,revision:planRevision()}));
+ }catch{}
+}
+document.addEventListener('plan-saved',rememberFlow);
 
 const E=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const role=()=>state.roles.find(r=>r.id===state.role)??state.roles[0];
-function persist(message){try{localStorage.setItem(key,JSON.stringify(state));$('#toast').textContent=message}catch{$('#toast').textContent=message+' Browser storage is unavailable; changes last only until reload.'}}
+function persist(message){
+ if(accountId()){
+  savePlan(state);
+  $('#toast').textContent=message;
+  return;
+ }
+ try{localStorage.setItem(key,JSON.stringify(state));$('#toast').textContent=message}catch{$('#toast').textContent=message+' Browser storage is unavailable; changes last only until reload.'}}
 function navigate(t){
  if(tab==='jobCompare'&&t!=='jobCompare')jobCompare=emptyComparison();
  if(tab==='resume'&&t!=='resume')resumeReturn=null;
@@ -78,7 +105,7 @@ function proofSkill(r){
  if(!r)return '';
  return compare(r).rows.find(x=>!x.proof&&normalize(x.skill)===normalize(chosenSkill))?.skill||currentGap(r);
 }
-const proofKey=()=>JSON.stringify(['skillbridge-proof',role().id,normalize(proofSkill(role()))]);
+const proofKey=()=>JSON.stringify(['skillbridge-proof',...(accountId()?[accountId()]:[]),role().id,normalize(proofSkill(role()))]);
 function getDraft(){
  try{return JSON.parse(sessionStorage.getItem(proofKey()))||{}}catch{return {}}
 }
@@ -277,7 +304,7 @@ function renderProfile(){
  const p=state.profile;
  const field=(n,label,place,type='text')=>'<label>'+label+'<input name="'+n+'" type="'+type+'" value="'+E(p[n])+'" placeholder="'+E(place)+'" maxlength="300"></label>';
  const evidence=state.evidence.map((x,i)=>'<div class="card"><div class="row"><strong>'+E(x.skill)+'</strong><button type="button" data-remove="'+i+'" aria-label="Remove '+E(x.skill)+' evidence">Remove</button></div><p>'+E(x.artifact)+'</p>'+ext(x.url,'View artifact')+'</div>').join('');
- return '<div class="grid">'+card('Your profile','<p class="muted">Changes are saved in this browser.</p><form id="profile-form">'+field('name','Full name','e.g. Alex Patel')+select('degree','Education',degreeOptions,p.degree,'Select a qualification')+'<div data-custom-degree '+(p.degree==='Other'?'':'hidden')+'>'+field('otherDegree','Other qualification','Enter the full qualification name')+'</div>'+field('specialization','Field of study','e.g. Computer Science and Engineering')+field('github','GitHub or portfolio URL','e.g. https://github.com/your-name','url')+area('completedSkills','Completed skills',p.completedSkills)+area('projects','Projects',p.projects)+area('certifications','Certifications',p.certifications)+'<button class="primary">Save profile</button></form>')+'<div class="deck">'+card('Your résumé','<p id="saved-file" class="muted">'+(savedResume?'Saved on this browser: '+E(savedResume.name):'No file saved yet.')+'</p><button data-tab="resume">Manage résumé</button> <button data-tab="jobCompare">Compare a job</button>')+card('Skill evidence','<p class="muted">Add a project, notebook or other artifact to support your skills.</p><div class="deck">'+evidence+'</div>'+evidenceForm(''))+'</div></div>';
+ return '<div class="grid">'+card('Your profile','<p class="muted">'+(accountId()?'Your saved profile is available on all your devices.':'Changes are saved in this browser.')+'</p><form id="profile-form">'+field('name','Full name','e.g. Alex Patel')+select('degree','Education',degreeOptions,p.degree,'Select a qualification')+'<div data-custom-degree '+(p.degree==='Other'?'':'hidden')+'>'+field('otherDegree','Other qualification','Enter the full qualification name')+'</div>'+field('specialization','Field of study','e.g. Computer Science and Engineering')+field('github','GitHub or portfolio URL','e.g. https://github.com/your-name','url')+area('completedSkills','Completed skills',p.completedSkills)+area('projects','Projects',p.projects)+area('certifications','Certifications',p.certifications)+'<button class="primary">Save profile</button></form>')+'<div class="deck">'+card('Your résumé','<p id="saved-file" class="muted">'+(savedResume?'Saved on this browser: '+E(savedResume.name):'No file saved yet.')+'</p><button data-tab="resume">Manage résumé</button> <button data-tab="jobCompare">Compare a job</button>')+card('Skill evidence','<p class="muted">Add a project, notebook or other artifact to support your skills.</p><div class="deck">'+evidence+'</div>'+evidenceForm(''))+'</div></div>';
 }
 function evidenceForm(prefill){
  const proof=tab==='proof',draft=proof?getDraft():{};
@@ -326,7 +353,7 @@ function renderRequirements(){
  return '<div class="wizard">'+card('Role requirements','<p class="muted">Review these suggested skills, or replace them with the skills from a real job description.</p><form id="requirements-form">'+area('requirements','Required skills',r.requirements||requirementsFor(r.title),true)+'<div class="actions"><button class="primary">Save requirements</button><button type="button" data-tab="match">Back</button></div></form>')+'</div>';
 }
 function renderBuilder(){
- return '<div class="grid">'+card('Add a role','<p class="muted">Enter a job description and list the required skills to use for transparent matching. Listings stay in this browser.</p><form id="role-form">'+input('title','Job title','',true)+input('company','Company','',true)+input('location','Location or work mode','',true)+area('description','Job description (optional)')+area('requirements','Required skills (one per line or comma separated)','',true)+area('eligibility','Eligibility notes (separate from skill coverage)')+input('url','Employer application URL (optional)','',false,'url')+'<button class="primary">Save role</button></form>')+card('Add a learning resource','<p class="muted">List a free or priced course. This preview doesn’t accept payments or publish to other users.</p><form id="course-form">'+input('title','Course title','',true)+input('teacher','Educator or publisher','',true)+input('skill','Skill taught','',true)+input('url','Course URL','',true,'url')+'<label>Price in ₹ (0 for free)<input name="price" type="number" min="0" max="100000" step="1" value="0" required></label>'+area('task','Practice task','',true)+'<button class="primary">Save resource</button></form>')+'</div>';
+ return '<div class="grid">'+card('Add a role','<p class="muted">Enter a job description and list the required skills to use for transparent matching. '+(accountId()?'Listings are saved to your account.':'Listings stay in this browser.')+'</p><form id="role-form">'+input('title','Job title','',true)+input('company','Company','',true)+input('location','Location or work mode','',true)+area('description','Job description (optional)')+area('requirements','Required skills (one per line or comma separated)','',true)+area('eligibility','Eligibility notes (separate from skill coverage)')+input('url','Employer application URL (optional)','',false,'url')+'<button class="primary">Save role</button></form>')+card('Add a learning resource','<p class="muted">List a free or priced course. This preview doesn’t accept payments or publish to other users.</p><form id="course-form">'+input('title','Course title','',true)+input('teacher','Educator or publisher','',true)+input('skill','Skill taught','',true)+input('url','Course URL','',true,'url')+'<label>Price in ₹ (0 for free)<input name="price" type="number" min="0" max="100000" step="1" value="0" required></label>'+area('task','Practice task','',true)+'<button class="primary">Save resource</button></form>')+'</div>';
 }
 
 const emptyComparison=()=>({job:'',text:'',requirements:'',generated:'',suggestions:[],result:null,fileStatus:''});
@@ -412,7 +439,7 @@ function setMenu(open){
  $('#links').classList.toggle('open',open);
 }
 document.addEventListener('keydown',e=>{
- if(!$('dialog').open&&e.key==='Escape'&&$('.trail details[open]')){$('.trail details').open=false;$('.trail summary').focus()}
+ if(!$('dialog[open]')&&e.key==='Escape'&&$('.trail details[open]')){$('.trail details').open=false;$('.trail summary').focus()}
  if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){setMenu(false);menu.focus()}
 });
 function render(){
@@ -429,6 +456,7 @@ function render(){
  $('#public-nav').hidden=member||setup;
  $('#links').hidden=setup;
  menu.hidden=setup||member;
+ $('.account-controls').hidden=setup;
  $('#exit').hidden=!setup;
  $('#journey').innerHTML=steps.some(([id])=>id===tab)?flowBox(tab):'';
  for(const button of document.querySelectorAll('[data-tab]'))button.setAttribute('aria-current',button.dataset.tab===tab?'page':'false');
@@ -487,7 +515,7 @@ document.addEventListener('click',async e=>{
  if(d.editRequirements!==undefined)navigate('requirements');
  if(d.skipResume!==undefined&&!fileLoading){state.resumeSkipped=!savedResume;finishSetup()}
  if(d.getResume!==undefined&&savedResume)downloadStored(savedResume);
- if(d.deleteResume!==undefined&&!fileLoading){fileBusy=true;b.disabled=true;try{await removeResume();savedResume=null;state.resumeSkipped=false;resetImported();persist('Résumé removed from this browser.');render()}catch{$('#toast').textContent='Could not remove the file. Try again.'}finally{fileBusy=false;b.disabled=false}}
+ if(d.deleteResume!==undefined&&!fileLoading){fileBusy=true;b.disabled=true;try{await removeResume(accountId());savedResume=null;state.resumeSkipped=false;resetImported();persist('Résumé removed from this browser.');render()}catch{$('#toast').textContent='Could not remove the file. Try again.'}finally{fileBusy=false;b.disabled=false}}
  if(d.role){state.role=d.role;chosenSkill='';apply=false;persist('Role selected.');render()}
  if(d.proof){chosenSkill=d.proof;navigate('proof');return}
  if(d.resumeSkill){chosenSkill=d.resumeSkill;navigate(nextStage(role(),chosenSkill));return}
@@ -582,7 +610,7 @@ document.addEventListener('submit',async e=>{
    button.disabled=true;fileBusy=true;
    const problem=await checkResume(file);
    if(problem){$('#toast').textContent=problem;return}
-   await storeResume(file);savedResume=file;resetImported();state.resumeSkipped=false;finishSetup();
+   await storeResume(file,accountId());savedResume=file;resetImported();state.resumeSkipped=false;finishSetup();
   }catch{$('#toast').textContent='Could not save the file in this browser. Try a different file or continue without it.'}
   finally{fileBusy=false;button.disabled=false}
   return;
@@ -591,15 +619,31 @@ document.addEventListener('submit',async e=>{
   if(!skills(data.requirements).length){$('#toast').textContent='Enter at least one required skill.';return}
   const r=role();if(!r)return;r.requirements=skills(data.requirements).join(', ');persist('Role requirements updated.');navigate('match');return}
 
- if(f.id==='profile-form'){if(data.degree==='Other'&&!data.otherDegree){$('#toast').textContent='Enter your qualification or choose a listed option.';return}state.profile={...state.profile,...data,education:data.degree||state.profile.education};persist('Profile saved on this browser.')}
+ if(f.id==='profile-form'){if(data.degree==='Other'&&!data.otherDegree){$('#toast').textContent='Enter your qualification or choose a listed option.';return}state.profile={...state.profile,...data,education:data.degree||state.profile.education};persist(accountId()?'Profile updated.':'Profile saved on this browser.')}
  if(f.id==='evidence-form'){if(/^(?:no|not|none|n\/a)\b/i.test(data.artifact)){$('#toast').textContent='Describe positive evidence, not a missing skill.';return}if(tab==='proof'){try{sessionStorage.removeItem(proofKey())}catch{}}
  state.evidence=state.evidence.filter(p=>normalize(p.skill)!==normalize(data.skill));state.evidence.push(data);chosenSkill='';persist('Evidence saved. Role coverage recalculated.');navigate('match');return}
- if(f.id==='role-form'){if(!skills(data.requirements).length){$('#toast').textContent='Add at least one required skill.';return}const id=uniqueId();state.roles.push({...data,id});state.role=id;draftRole=null;chosenSkill='';persist('Role saved in this browser.');navigate('match');return}
- if(f.id==='course-form'){state.courses.push({...data,id:uniqueId(),price:Number(data.price)});chosenSkill=needs(role()).find(s=>normalize(s)===normalize(data.skill))||chosenSkill;persist('Learning resource saved in this browser.');navigate('learning');return}
+ if(f.id==='role-form'){if(!skills(data.requirements).length){$('#toast').textContent='Add at least one required skill.';return}const id=uniqueId();state.roles.push({...data,id});state.role=id;draftRole=null;chosenSkill='';persist(accountId()?'Role added.':'Role saved in this browser.');navigate('match');return}
+ if(f.id==='course-form'){state.courses.push({...data,id:uniqueId(),price:Number(data.price)});chosenSkill=needs(role()).find(s=>normalize(s)===normalize(data.skill))||chosenSkill;persist(accountId()?'Learning resource added.':'Learning resource saved in this browser.');navigate('learning');return}
  render();
 });
-render();
-loadResume().then(file=>{savedResume=file??null}).catch(()=>{}).finally(()=>{fileLoading=false;if(tab==='resume')render();
+async function start(){
+ const result=await startAccount(
+  ()=>state.roles.length||state.evidence.length||state.courses.length||state.profile.name?state:null,
+  ()=>{
+   try{
+    localStorage.removeItem(guestFlow);
+    localStorage.setItem(key,JSON.stringify(starter));
+   }catch{}
+  }
+ );
+ if(result===false)return;
+ if(result){
+  state={...starter,...result.plan,profile:{...starter.profile,...result.plan?.profile}};
+  if(role())tab='match';
+ }
+ restoreFlow();
+ render();
+ loadResume(accountId()).then(file=>{savedResume=file??null}).catch(()=>{}).finally(()=>{fileLoading=false;if(tab==='resume')render();
  else if(tab==='profile'||tab==='jobCompare'){
   const button=$('[data-read-resume]');
   if(button&&savedResume){button.disabled=false;button.hidden=false;button.textContent='Read saved résumé: '+savedResume.name}
@@ -610,3 +654,5 @@ loadResume().then(file=>{savedResume=file??null}).catch(()=>{}).finally(()=>{fil
   if(savedResume&&$('#resume-skills')&&currentGap(role()))$('#resume-skills').hidden=false;
  }
 });
+}
+start();

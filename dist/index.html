@@ -36,11 +36,14 @@
     <button data-tab="jobCompare" class="compare"><svg class="icon" aria-hidden="true"><use href="#file"/></svg>Compare a job</button>
    </nav>
   </div>
+  <div class="account-controls"><span id="sync-status" role="status" hidden></span><button id="account">Sign in</button></div>
   <button id="exit" data-tab="home" hidden>Exit setup <svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
  </div>
 </header>
 <main class="wrap">
  <noscript>Enable JavaScript to build your skill plan.</noscript>
+ <div id="sync-warning" role="alert" hidden><span id="sync-problem"></span>
+  <button id="retry-save">Retry save</button><button id="reload-plan">Reload saved plan</button></div>
  <div id="toast" role="status" aria-live="polite"></div>
  <section id="intro">
   <div class="copy">
@@ -51,7 +54,7 @@
     <button class="primary" id="resume-plan" data-tab="match" hidden>Continue my plan <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
     <button class="sample" data-modal="sample">See a sample plan</button>
    </div>
-   <div class="privacy"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>No sign-up. Your data stays in this browser.</div>
+   <div class="privacy"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg><span id="privacy-note">Start as a guest or sign in to sync your plan.</span></div>
   </div>
   <img class="scene" src="./assets/crossing-768.webp"
        srcset="./assets/crossing-480.webp 480w, ./assets/crossing-768.webp 768w, ./assets/crossing-1200.webp 1200w"
@@ -73,5 +76,10 @@ if(location.protocol==='file:'){
 }
 </script>
 <script type="module" src="./app.mjs"></script>
+<dialog id="account-dialog" aria-labelledby="account-heading">
+ <button id="account-close" aria-label="Close account window"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+ <h2 id="account-heading"></h2><div id="account-fields"></div>
+ <p id="account-message" role="status"></p>
+</dialog>
 </body>
 </html>

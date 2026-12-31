@@ -11,11 +11,19 @@ A hackathon web app for setting a career target, seeing gaps against a role, and
 5. In **Compare a job**, paste a job description and leave requirements blank for automatic suggestions, or enter the skills yourself. Paste résumé text, read a file once without saving it, or use a saved file. Paste text manually for scanned or locked files. Review the results and choose **Build a plan from these skills** to carry over only the skill names, with missing mentions first. Comparison text clears on exit.
 6. For a custom role, provide an editable requirements list. A real job listing can be added after setup, and only an explicit click opens its employer link.
 
+## Accounts and storage
+
+- Choose **Sign in** and then **Create account**. Sign in with the same username and password on another device. Use a password manager because there is no email reset. **Account** lets you sign out, change your password or permanently delete the account.
+- Guests keep their existing browser-only plans. To transfer one, check **Move my guest profile and plan** when creating an account or signing into an empty account. A transfer removes the guest copy after the server accepts it. Signed-in profiles, roles, saved evidence, course links, checklists and milestones sync to PostgreSQL. Résumé files, comparison text and unsaved drafts stay local.
+- Wait for **Saved** before changing devices. Reopen the plan or refresh to load updates. A stale device cannot silently overwrite newer changes. If you see a conflict, copy your unsaved edits before reloading the saved plan. Plans are limited to 512 KB per account.
+- To enable accounts locally, set the server environment variable `DATABASE_URL` to a dedicated PostgreSQL database before running `npm start`. For instance, with a local PostgreSQL server and permission to create databases, run `createdb skillbridge_dev` and then `DATABASE_URL=postgresql://localhost/skillbridge_dev npm start`. Guest mode also runs without a database. Production uses the Vercel Node function in `api/account.js` and a production-only Neon connection. Keep credentials outside the repository and the static build.
+- On first use the server creates `sb_users`, `sb_sessions` and `sb_attempts`. It uses salted scrypt password hashes, a 30-day HTTP-only session cookie, server-side session revocation, same-origin requests and database-backed throttling. Production requires HTTPS.
+- With Chrome installed, run `npm run test:accounts` with `DATABASE_URL` pointing at a **test** database. The suite creates temporary accounts, tests cross-device sync, checks session and file isolation, and removes the accounts. Set `SKILLBRIDGE_URL` instead to run against a deployment you control.
+
 ## Implementation and limits
 
 - Framework-free HTML, CSS, and JavaScript. No model API keys or paid services. Newsreader and DM Sans are served locally under the SIL Open Font License. Pinned PDF.js (Apache-2.0) and fflate (MIT) are copied into the static build so document text stays in the browser.
-- Profiles, role data, and practice are stored in this browser. Start with your own details; no example person is prefilled.
-- Job matching is rule-based. There is no automatic job feed, account syncing, payment processing, or application submission.
+- Job matching is rule-based. There is no automatic job feed, payment processing, or application submission.
 - Use **Add a job or course** from the plan to enter a real role and a reviewed list of required skills. The application preview only offers to open an official HTTPS application link when one was entered.
 - Saved learning resources appear under **Learning**. Courses for the selected skill appear first.
 - Run `npm test` for unit tests. Run `npm run test:browser` with Google Chrome installed to exercise the main flows in temporary browser profiles using synthetic documents. To repeat the browser suite against a deployment, run `SKILLBRIDGE_URL=https://your-deployment.example/ node --test checks/browser.mjs`.
