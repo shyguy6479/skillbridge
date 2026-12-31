@@ -7,9 +7,13 @@ import {serve} from '../serve.mjs';
 
 let browser, server, url;
 before(async () => {
-  server = serve(0);
-  await once(server, 'listening');
-  url = 'http://127.0.0.1:' + server.address().port;
+  if (process.env.SKILLBRIDGE_URL) {
+    url = new URL(process.env.SKILLBRIDGE_URL).href;
+  } else {
+    server = serve(0);
+    await once(server, 'listening');
+    url = 'http://127.0.0.1:' + server.address().port;
+  }
   browser = await chromium.launch({channel:'chrome'});
 });
 after(async () => {
@@ -26,7 +30,7 @@ async function open(t, width = 1200) {
     await page.close();
     assert.deepEqual(errors, []);
   });
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(server ? 8000 : 45000);
   await page.goto(url);
   return page;
 }
@@ -154,7 +158,7 @@ test('Local file replacement, TXT, DOCX and PDF extraction, download and deletio
     await page.setInputFiles('[name=resume]', {name:'sample.'+ext,mimeType:'application/octet-stream',buffer});
     await page.click('#resume-form .primary');
     await page.click('[data-read-resume]');
-    await page.locator('#resume-read-status').filter({hasText:/loaded|paste/i}).waitFor({timeout:16000});
+    await page.locator('#resume-read-status').filter({hasText:/loaded|paste/i}).waitFor({timeout:server ? 16000 : 45000});
     assert.match(await page.inputValue('[name=resumeText]'), /Docker project/, ext+' '+await page.innerText('#resume-read-status'));
     assert.equal(await page.inputValue('[name=requirements]'), 'Docker');
   }
@@ -228,7 +232,7 @@ test('Touch and desktop navigation work before the image and fonts finish loadin
       viewport: mobile ? {width:390,height:844} : {width:1440,height:900},
       isMobile:mobile, hasTouch:mobile, deviceScaleFactor:mobile ? 2 : 1
     });
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(server ? 8000 : 45000);
     const assets = [];
     let release;
     const gate = new Promise(resolve => { release=resolve; });
@@ -260,4 +264,162 @@ test('Touch and desktop navigation work before the image and fonts finish loadin
       await page.close();
     }
   }
+});
+
+test('Compare in one step, then use only skill names to start a plan', async t=>{
+  const page=await open(t,390);
+  await openComparison(page);
+  await page.fill('[name=job]', 'ExampleCompany requires SQL and Python.');
+  await page.fill('[name=resumeText]', 'PrivateCandidate used SQL.');
+  await page.click('#job-compare-form .primary');
+  assert.equal(await page.locator('#comparison-results').count(),1);
+  assert.match(await page.innerText('#comparison-results'), /1 of 2/);
+  await page.click('[data-plan-from-job]');
+  await page.fill('[name=title]', 'Data Scientist');
+  assert.equal(await page.inputValue('[name=requirements]'),'Python, SQL');
+  await page.click('#target-form .primary');
+  await profile(page);
+  assert.equal(await page.innerText('.score'),'1 / 2');
+  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/PrivateCandidate|ExampleCompany/);
+  await fits(page);
+});
+
+test('Proof drafts survive reload, resume at the right step and never count as evidence',async t=>{
+  const page=await open(t,360);
+  await page.click('[data-wizard="Frontend Developer"]');
+  await page.click('#target-form .primary');
+  await profile(page);
+  await page.click('[data-learn=CSS]');
+  await page.click('[data-mark-lesson]');
+  await page.click('[data-mark-practice]');
+  await page.fill('[name=artifact]','Responsive navigation');
+  await page.fill('[name=url]','https://example.org/demo');
+  await page.reload();
+  assert.equal(await page.inputValue('[name=artifact]'),'Responsive navigation');
+  await page.click('nav [data-tab=match]');
+  assert.equal(await page.innerText('.score'),'0 / 5');
+  assert.match(await page.innerText('.next-lesson'),/CSS/);
+  await page.click('.next-lesson button');
+  assert.equal(await page.inputValue('[name=url]'),'https://example.org/demo');
+  await page.click('#evidence-form .primary');
+  assert.equal(await page.innerText('.score'),'1 / 5');
+  await page.reload();
+  assert.equal(await page.innerText('.score'),'1 / 5');
+  assert.equal(await page.locator('[data-learn=CSS]').count(),0);
+});
+
+test('Lesson and practice checks are scoped to the selected skill',async t=>{
+  const page=await open(t);
+  await page.click('[data-wizard="Frontend Developer"]');
+  await page.click('#target-form .primary');
+  await profile(page);
+  await page.click('[data-learn=Git]');
+  await page.click('[data-mark-lesson]');
+  await page.click('[data-mark-practice]');
+  await page.click('nav [data-tab=match]');
+  await page.click('[data-learn=CSS]');
+  assert.equal(await page.locator('.trail > ol > li').nth(2).getAttribute('data-state'),'upcoming');
+  await page.click('[data-mark-lesson]');
+  await page.click('nav [data-tab=match]');
+  await page.click('.next-lesson button');
+  assert.equal(await page.innerText('#view h2'),'Practice: CSS');
+});
+
+test('Read once handles an invalid file, keeps manual edits and needs no saved résumé', async t => {
+  const page = await open(t, 320);
+  await openComparison(page);
+  await page.fill('[name=job]', 'Seeking a ceramicist.');
+  const read = (name,text) => page.setInputFiles('#compare-file', {name,mimeType:'application/octet-stream',buffer:Buffer.from(text)});
+  await read('wrong.pdf','plain text');
+  await page.locator('#resume-read-status').filter({hasText:/valid PDF/}).waitFor();
+  await read('temporary.txt','Private sample, wheel throwing');
+  await page.locator('#resume-read-status').filter({hasText:/loaded/}).waitFor();
+  await page.click('#job-compare-form .primary');
+  assert.equal(await page.evaluate(()=>document.activeElement.name), 'requirements');
+  await page.fill('[name=requirements]', 'Wheel throwing, glazing');
+  await page.click('#job-compare-form .primary');
+  assert.match(await page.innerText('#comparison-results'), /1 of 2/);
+  await fits(page);
+  await page.fill('[name=resumeText]', 'Manual edit');
+  assert.equal(await page.locator('[data-plan-from-job]').count(), 0);
+  await read('again.txt','other text');
+  await page.locator('#resume-read-status').filter({hasText:/Clear/}).waitFor();
+  assert.equal(await page.inputValue('[name=resumeText]'), 'Manual edit');
+  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)), /Private sample|Manual edit/);
+  await page.click('[data-manage-from-job]');
+  await page.waitForSelector('#resume-form');
+  assert.equal(await page.locator('[data-get-resume]').count(), 0);
+});
+
+test('Only confirmed résumé skills become self-reported, and never evidence', async t => {
+  const page = await open(t, 375);
+  await page.click('[data-wizard]');
+  await page.fill('[name=title]', 'Data Scientist');
+  await page.click('#target-form .primary');
+  await page.fill('[name=name]', 'Test learner');
+  await page.selectOption('[name=degree]', 'Bachelor of Technology');
+  await page.fill('[name=specialization]', 'Computing');
+  await page.click('#short-profile-form .primary');
+  await page.click('#short-skills-form .primary');
+  await page.setInputFiles('[name=resume]', {name:'profile.txt',mimeType:'text/plain',buffer:Buffer.from('Private example using Python and SQL. No experience with Statistics.')});
+  await page.click('#resume-form .primary');
+  assert.equal(await page.innerText('.score'), '0 / 5');
+  await page.reload();
+  await page.click('[data-find-skills]');
+  await page.waitForSelector('#review-skills-form input');
+  assert.equal(await page.locator('#review-skills-form input').count(), 2);
+  assert.equal(await page.locator('#review-skills-form input:checked').count(), 0);
+  assert.equal(await page.innerText('.score'), '0 / 5');
+  await fits(page);
+  await page.check('#review-skills-form [value=Python]');
+  await page.click('#review-skills-form .primary');
+  await page.reload();
+  assert.equal(await page.innerText('.score'), '1 / 5');
+  assert.match(await page.innerText('.progress-label'), /0 with evidence/);
+  const stored=await page.evaluate(()=>localStorage.getItem('skillbridge-v2'));
+  assert.doesNotMatch(stored,/Private example/);
+  assert.equal(JSON.parse(stored).profile.completedSkills, 'Python');
+});
+
+test('Blocked browser storage still allows setup and comparison for this visit', async t => {
+  const page=await open(t);
+  await page.addInitScript(()=>{
+    for(const key of ['localStorage','sessionStorage','indexedDB'])Object.defineProperty(window,key,{get(){throw new Error('storage blocked')}});
+  });
+  await page.reload();
+  await page.click('[data-wizard]');
+  await page.fill('[name=title]', 'Data Analyst');
+  await page.click('#target-form .primary');
+  await profile(page);
+  assert.equal(await page.innerText('.score'),'1 / 4');
+  assert.match(await page.innerText('#toast'), /until reload/);
+  await openComparison(page);
+  await page.fill('[name=job]', 'Python and SQL');
+  await page.fill('[name=resumeText]', 'SQL');
+  await page.click('#job-compare-form .primary');
+  assert.match(await page.innerText('#comparison-results'), /1 of 2/);
+});
+
+test('Adding proof for a known skill keeps separate drafts from unfinished practice',async t=>{
+  const page=await open(t,390);
+  await page.click('[data-wizard]');
+  await page.fill('[name=title]', 'Data Analyst');
+  await page.click('#target-form .primary');
+  await profile(page);
+  await page.click('[data-learn=Python]');
+  await page.click('[data-mark-lesson]');
+  await page.click('[data-mark-practice]');
+  await page.fill('[name=artifact]','Python draft');
+  await page.click('nav [data-tab=match]');
+  await page.click('[data-proof=SQL]');
+  assert.equal(await page.inputValue('[name=artifact]'),'');
+  await page.fill('[name=artifact]','SQL draft');
+  await page.reload();
+  assert.equal(await page.inputValue('[name=artifact]'),'SQL draft');
+  assert.equal(await page.inputValue('#evidence-form [name=skill]'),'SQL');
+  await page.click('#evidence-form .primary');
+  assert.equal(await page.innerText('.score'),'1 / 4');
+  await page.click('.next-lesson button');
+  assert.equal(await page.inputValue('[name=artifact]'),'Python draft');
+  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(sessionStorage)),/SQL draft/);
 });

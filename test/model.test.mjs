@@ -20,3 +20,6 @@ test('outbound destinations require clean HTTPS URLs', () => {
   assert.equal(safeUrl('https://user:password@example.com'),'');
   assert.equal(safeUrl('https://example.com/'),'https://example.com/');
 });
+test('Shorthand skills map to matching role requirements without double counting',()=>{
+ assert.deepEqual(skills('JS, JavaScript, ReactJS, React, NodeJS, Node.js'),['JavaScript','React','Node.js']);
+});

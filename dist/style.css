@@ -323,3 +323,4 @@ dialog .requirements li{display:flex;justify-content:space-between;gap:18px;padd
  #member-nav{gap:9px}
  #member-nav button{font-size:12px}
 }
+.design{--tint:#e6def9;color:#604192}

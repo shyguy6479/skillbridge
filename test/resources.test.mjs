@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rolePresets,degreeOptions,resourceFor,requirementsFor} from '../dist/resources.mjs';
+import {rolePresets,degreeOptions,resourceFor,practiceFor,requirementsFor} from '../dist/resources.mjs';
 import {skills,safeUrl} from '../dist/model.mjs';
 test('role suggestions include multiple disciplines and actual requirements',()=>{
   assert.ok(rolePresets.some(([title])=>title.includes('Cloud')));
@@ -27,4 +27,15 @@ test('Role suggestions handle title variants and leave unrecognized roles editab
   assert.ok(skills(requirementsFor(title)).length>=3,title);
  }
  assert.equal(requirementsFor('Unlisted role'),'');
+});
+test('Common specializations and seniority variants start with real skill lists',()=>{
+ for(const role of ['AI Engineer','Data Scientist','Java Developer','React Developer','Senior Software Engineer','UX Designer']){
+  assert.ok(skills(requirementsFor(role)).length>=3,role);
+ }
+});
+
+test('Every suggested role skill has a specific practice project',()=>{
+ for(const [title,list] of rolePresets){
+  for(const skill of skills(list))assert.notEqual(practiceFor(skill),practiceFor('unknown'),title+' / '+skill);
+ }
 });

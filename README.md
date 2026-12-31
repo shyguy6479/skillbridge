@@ -6,9 +6,9 @@ A hackathon web app for setting a career target, seeing gaps against a role, and
 
 1. With Node 24, run `npm ci --omit=optional --ignore-scripts`, then `npm start` or `npm run dev`. Open the printed URL (default `http://127.0.0.1:8000`). Both commands build and serve the optimized site locally. Restart after editing the source files. Opening the HTML file directly prevents browser modules from loading. If you previously used `http://localhost:8000`, keep using that address to access your saved data.
 2. Choose **Build my skill plan**. Enter a role and review its suggested requirements, or enter your own list. Then enter your education and profile details and list the skills you already have. For an older plan with no requirements, choose **Edit requirements** and save your reviewed list.
-3. Upload a résumé (PDF, DOCX, or TXT, up to 10 MB) or continue without one. Your file stays in browser storage and can be downloaded, replaced, or removed. It is never sent.
-4. Use the roadmap to see the current stage and next action. Open the next lesson, try the practice task, and save an artifact. A lesson visit alone does not add evidence.
-5. **Compare a job** is optional: paste a real job description, review the required skills, and paste résumé text or explicitly extract it from your saved file. The comparison shows matching text and skill gaps, not hiring odds. Comparison text is not saved. Scanned or locked files can use pasted text.
+3. Upload a résumé (PDF, DOCX, or TXT, up to 10 MB) or continue without one. Your saved file stays in browser storage and can be downloaded, replaced, or removed. In your plan, choose **Find skills in my saved résumé** to check for missing skills mentioned in the file. Only the skills you confirm are added to your profile as self-reported skills.
+4. Use the roadmap to see your next action. Your plan remembers lesson and practice progress for each skill. Drafts started from your plan survive refreshes in the same tab when session storage is available. Choose **Save evidence** to add a finished project to your profile.
+5. In **Compare a job**, paste a job description and leave requirements blank for automatic suggestions, or enter the skills yourself. Paste résumé text, read a file once without saving it, or use a saved file. Paste text manually for scanned or locked files. Review the results and choose **Build a plan from these skills** to carry over only the skill names, with missing mentions first. Comparison text clears on exit.
 6. For a custom role, provide an editable requirements list. A real job listing can be added after setup, and only an explicit click opens its employer link.
 
 ## Implementation and limits
@@ -18,7 +18,7 @@ A hackathon web app for setting a career target, seeing gaps against a role, and
 - Job matching is rule-based. There is no automatic job feed, account syncing, payment processing, or application submission.
 - Use **Add a job or course** from the plan to enter a real role and a reviewed list of required skills. The application preview only offers to open an official HTTPS application link when one was entered.
 - Saved learning resources appear under **Learning**. Courses for the selected skill appear first.
-- Run `npm test` for unit tests. Run `npm run test:browser` with Google Chrome installed to exercise the main flows in temporary browser profiles using synthetic documents.
+- Run `npm test` for unit tests. Run `npm run test:browser` with Google Chrome installed to exercise the main flows in temporary browser profiles using synthetic documents. To repeat the browser suite against a deployment, run `SKILLBRIDGE_URL=https://your-deployment.example/ node --test checks/browser.mjs`.
 - Edit the sources in `dist/`. Vercel and the local server use the output in `build/`. Running `npm run build` recreates that directory.
 
 ## Loading performance
